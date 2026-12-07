@@ -14,6 +14,7 @@ _Last updated: 2026-12-07 (2nd update)_
 - Student finance profile: net fee, paid, outstanding, credit, paid %, discounts, provisional boarding split, guardian & siblings, payment history, adjustments.
 - Home page: real counts and fee totals for the active academic year (no charts yet).
 - User management (Super Admin): add staff with roles and a one-time temporary password, change roles, deactivate/reactivate, issue new password. Forced own-password change at first login. Guards: no self role change/deactivation, last active Super Admin protected, sessions revoked on role/password changes; all audited.
+- Deployment: Dockerfile (standalone, non-root), docker-compose (app, PostgreSQL 16, Caddy auto-HTTPS + security headers, nightly backup, tools), backup-now/restore scripts, Burmese VPS guide (docs/DEPLOYMENT.md). Verified locally end-to-end incl. restore; not yet on a real VPS.
 - E2E (Playwright + Chrome): login, wrong password, create G10 boarding student, search by parent name/phone, language switch, cashier blocked from creating students.
 
 ## Not started / next
