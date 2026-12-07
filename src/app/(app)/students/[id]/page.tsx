@@ -6,7 +6,7 @@ import { getDict } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { getAssessmentBalance, getStudentCredit } from "@/modules/finance/balances";
 import { getBoardingSplit } from "@/modules/finance/boarding-split";
-import { Badge, Card, Money, Stat, Table } from "@/components/ui";
+import { Badge, Card, LinkButton, Money, Stat, Table } from "@/components/ui";
 import { formatKyat } from "@/lib/money";
 import { yangonDateString } from "@/lib/dates";
 
@@ -42,6 +42,9 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
   const adjustments = showMoney && current?.assessment
     ? await db.feeAdjustment.findMany({ where: { assessmentId: current.assessment.id }, orderBy: { requestedAt: "desc" } })
     : [];
+  const people = new Map(
+    (await db.user.findMany({ where: { id: { in: [...new Set(payments.map((a) => a.payment.enteredBy))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]),
+  );
   const siblings = s.guardians.flatMap((g) => g.guardian.students.map((x) => x.student)).filter((x) => x.id !== s.id);
   const bal = data?.bal;
   const pct = bal && bal.netFee > BigInt(0) ? Number((bal.netPaid * BigInt(1000)) / bal.netFee) / 10 : null;
@@ -53,6 +56,9 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
         <span className="text-slate-500">{s.nameEn}</span>
         <span className="font-mono text-sm">{s.studentNo}</span>
         <Badge tone={s.status === "ACTIVE" ? "green" : "amber"}>{t.student[s.status]}</Badge>
+        {can(actor, "payment.create") && (
+          <LinkButton href={`/students/${s.id}/pay`} className="ml-auto" data-testid="pay-button">💵 {t.pay.button}</LinkButton>
+        )}
         {current && (
           <span className="text-sm text-slate-600">
             {current.academicYear.code} · {current.grade.code}{current.section ? `/${current.section.name}` : ""} · {t.student[current.studentType]}
@@ -104,8 +110,8 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
 
       {showMoney && (
         <Card title={t.finance.payments}>
-          <Table head={[t.finance.date, t.student.academicYear, t.finance.amount, t.finance.method, t.finance.reference, t.finance.statusLabel, t.finance.receipt]}>
-            {payments.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-center text-slate-500">{t.common.noResults}</td></tr>}
+          <Table head={[t.finance.date, t.student.academicYear, t.finance.amount, t.finance.method, t.finance.reference, t.pay.receivedBy, t.finance.statusLabel, t.finance.receipt]}>
+            {payments.length === 0 && <tr><td colSpan={8} className="px-3 py-4 text-center text-slate-500">{t.common.noResults}</td></tr>}
             {payments.map((a) => (
               <tr key={a.id}>
                 <td className="px-3 py-2 num">{yangonDateString(a.payment.transactionDate)}</td>
@@ -113,8 +119,9 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                 <td className="px-3 py-2 text-right"><Money value={a.amount} /></td>
                 <td className="px-3 py-2">{a.payment.tenders.map((x) => x.paymentMethod.nameMy).join(" + ")}</td>
                 <td className="px-3 py-2 font-mono text-xs">{a.payment.tenders.map((x) => x.transactionRef).filter(Boolean).join(", ")}</td>
+                <td className="px-3 py-2">{people.get(a.payment.enteredBy) ?? "—"}</td>
                 <td className="px-3 py-2"><Badge tone={a.payment.status === "CONFIRMED" ? "green" : a.payment.status === "PENDING_VERIFICATION" ? "amber" : "slate"}>{t.finance[a.payment.status]}</Badge></td>
-                <td className="px-3 py-2 font-mono text-xs">{a.payment.receipt?.receiptNo ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-xs">{a.payment.receipt ? <Link href={`/receipts/${a.payment.receipt.id}`} className="text-brand underline">{a.payment.receipt.receiptNo}</Link> : "—"}</td>
               </tr>
             ))}
           </Table>

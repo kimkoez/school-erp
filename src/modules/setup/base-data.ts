@@ -158,13 +158,16 @@ export async function seedBaseData(db: Db) {
 /** Create a cash/bank/wallet account together with its own GL sub-account. */
 export async function createFinancialAccount(
   db: Db,
-  input: { name: string; type: "CASH" | "BANK" | "WALLET"; code: string; identifierMasked?: string },
+  input: { name: string; type: "CASH" | "BANK" | "WALLET"; code: string; identifierMasked?: string; methodCode?: string },
 ) {
   const parent = await db.chartOfAccount.findUniqueOrThrow({ where: { code: input.type === "CASH" ? "1100" : input.type === "BANK" ? "1200" : "1300" } });
   const gl = await db.chartOfAccount.create({
     data: { code: input.code, nameEn: input.name, nameMy: input.name, type: "ASSET", parentId: parent.id },
   });
-  return db.financialAccount.create({ data: { name: input.name, type: input.type, glAccountId: gl.id, identifierMasked: input.identifierMasked } });
+  const method = await db.paymentMethod.findUnique({ where: { code: input.methodCode ?? (input.type === "CASH" ? "CASH" : input.type === "BANK" ? "BANK_TRANSFER" : "KBZPAY") } });
+  return db.financialAccount.create({
+    data: { name: input.name, type: input.type, glAccountId: gl.id, identifierMasked: input.identifierMasked, defaultMethodId: method?.id },
+  });
 }
 
 /** Monthly periods for a financial year (default Apr–Mar until the school confirms; see setting finance.fiscalYear). */

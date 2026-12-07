@@ -165,8 +165,16 @@ async function lockPayment(tx: Tx, paymentId: string) {
   await tx.$queryRaw`SELECT id FROM payments WHERE id = ${paymentId} FOR UPDATE`;
   return tx.payment.findUniqueOrThrow({
     where: { id: paymentId },
-    include: { tenders: { include: { financialAccount: true } }, allocations: true },
+    include: { tenders: { include: { financialAccount: true, paymentMethod: true } }, allocations: true },
   });
+}
+
+/** Maker-checker rule for payments: may this actor confirm a payment they entered themselves? */
+export async function maySelfConfirm(tx: Tx, tenderMethodKinds: string[]): Promise<boolean> {
+  if (!(await getSetting(tx, "payments.requireSeparateConfirmer"))) return true;
+  const mode = await getSetting(tx, "payments.selfConfirm");
+  if (mode === "ALL") return true;
+  return mode === "CASH_ONLY" && tenderMethodKinds.length > 0 && tenderMethodKinds.every((k) => k === "CASH");
 }
 
 /**
@@ -177,7 +185,7 @@ export async function confirmPayment(tx: Tx, actor: Actor, paymentId: string, op
   requirePermission(actor, "payment.confirm");
   const p = await lockPayment(tx, paymentId);
   if (p.status !== "PENDING_VERIFICATION") throw new DomainError("NOT_PENDING", `Payment is ${p.status}, not pending verification`);
-  if ((await getSetting(tx, "payments.requireSeparateConfirmer")) && p.enteredBy === actor.userId)
+  if (p.enteredBy === actor.userId && !(await maySelfConfirm(tx, p.tenders.map((t) => t.paymentMethod.kind))))
     throw new DomainError("MAKER_CHECKER", "The person who entered a payment cannot confirm it");
 
   const dup = await checkDuplicates(tx, p.tenders, p.transactionDate, p.id);

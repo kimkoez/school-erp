@@ -14,12 +14,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = [
     { href: "/", label: t.nav.home, show: can(actor, "dashboard.home") },
     { href: "/students", label: t.nav.students, show: can(actor, "student.read") },
+    { href: "/payments", label: t.pay.nav, show: can(actor, "payment.create") || can(actor, "payment.confirm") },
     { href: "/imports/opening", label: t.imports.nav, show: can(actor, "student.import") || can(actor, "import.approve") },
+    { href: "/settings/school", label: t.school.nav, show: can(actor, "settings.manage") || can(actor, "account.manage") },
     { href: "/settings/users", label: t.nav.users, show: can(actor, "user.manage") },
   ].filter((n) => n.show);
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-56 shrink-0 flex-col bg-brand text-brand-fg md:flex">
+      <aside className="hidden w-56 shrink-0 flex-col bg-brand text-brand-fg md:flex print:hidden">
         <div className="px-4 py-4 text-sm font-semibold">{(lang === "en" ? school?.nameEn : school?.nameMy) ?? t.appName}</div>
         <nav className="flex-1 space-y-1 px-2">
           {nav.map((n) => (
@@ -30,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2 print:hidden">
           <nav className="flex gap-3 text-sm md:hidden">
             {nav.map((n) => (
               <Link key={n.href} href={n.href} className="text-brand">
@@ -46,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
       </div>
     </div>
   );

@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "year:setup": "tsx --tsconfig tsconfig.json scripts/setup-year.ts",
     "admin:add-role": "tsx --tsconfig tsconfig.json scripts/add-role.ts",
-    "admin:reset-password": "tsx --tsconfig tsconfig.json scripts/reset-password.ts"
+    "admin:reset-password": "tsx --tsconfig tsconfig.json scripts/reset-password.ts",
+    "accounts:add": "tsx --tsconfig tsconfig.json scripts/setup-accounts.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-myanmar": "^5.3.1",

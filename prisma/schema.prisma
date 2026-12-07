@@ -597,6 +597,7 @@ model PaymentMethod {
   ocrTemplate       String? // OCR template id, if any
   isActive          Boolean         @default(true)
   tenders           PaymentTender[]
+  accounts          FinancialAccount[]
 
   @@map("payment_methods")
 }
@@ -616,6 +617,9 @@ model FinancialAccount {
   type              MethodKind
   identifierMasked  String? // e.g. "****1234" — never the full number
   glAccountId       String                @unique
+  /// how money normally arrives in this account (KBZPay, bank transfer …); the counter form uses it
+  defaultMethodId   String?
+  defaultMethod     PaymentMethod?        @relation(fields: [defaultMethodId], references: [id])
   isActive          Boolean               @default(true)
   lastReconciledAt  DateTime?
   reconciledBalance BigInt?
