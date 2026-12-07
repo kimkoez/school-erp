@@ -48,3 +48,4 @@ test-results/
 playwright-report/
 e2e/.auth/
 backups/
+AGENTS.md
