@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-07 (2nd update)_
 
 ## Done (tested)
 - Phase A (partial): project scaffold, full Phase 1 data model, DB integrity guards, permission catalogue + 7 default roles, audit log writer, settings with "confirmed" flags.
@@ -8,9 +8,16 @@ _Last updated: 2026-12-07_
 - Phase C (core): balance engine, chart of accounts, journal posting/reversal, discounts & scholarships (maker-checker), student credit, credit application.
 - Phase D (core): flexible installments, sibling allocation, split tenders, idempotent create, school-wide duplicate reference check, confirm (single transaction), reject, reverse, receipt with frozen snapshot, reprint, credit refund, fee refund.
 
+- Auth: better-auth email+password, sign-up disabled, server-action login with brute-force limiter, 12h sessions, `pnpm admin:create` CLI. `requireActor()` loads permissions from DB for every page/action.
+- App shell: Myanmar default + English switch (cookie), self-hosted Noto Sans Myanmar, sidebar shows only built modules the user may use.
+- Students: create (with guardian, enrollment, optional fee assessment in one transaction), permanent auto IDs, search by ID / Myanmar or English name / parent name / phone in any format (pg_trgm), grade/type/year filters, server-side pagination, list balances from bulk engine (tested equal to per-assessment engine).
+- Student finance profile: net fee, paid, outstanding, credit, paid %, discounts, provisional boarding split, guardian & siblings, payment history, adjustments.
+- Home page: real counts and fee totals for the active academic year (no charts yet).
+- E2E (Playwright + Chrome): login, wrong password, create G10 boarding student, search by parent name/phone, language switch, cashier blocked from creating students.
+
 ## Not started / next
-1. Auth wiring (better-auth) + app shell (Myanmar default, language switcher, Noto Sans Myanmar) + users/roles admin.
-2. Academic years, grades/sections UI; student & guardian registry + search; Excel/CSV import with preview, validation, error report, history; opening-balance migration.
+1. Users & roles admin screens; school settings (name, logo, colors, receipt prefixes); academic years, grades/sections, fee schedule screens.
+2. Excel/CSV student import with preview, validation, error report, history; guardian de-duplication by phone (sibling linking); opening-balance migration.
 3. Cashier screens: search → student finance profile → record payment → verification queue → receipt PDF/print.
 4. Payment evidence upload (browser compression, S3/R2 adapter, signed URLs), OCR (Tesseract.js) + review screen, image-hash duplicates.
 5. Expenses, other income, internal transfers, daily cash register, bank statement import & reconciliation, period closing, revenue recognition job.
@@ -18,4 +25,4 @@ _Last updated: 2026-12-07_
 7. Demo data (1,500 students, consistent), E2E (Playwright), load test, Docker Compose, backup/restore scripts, Burmese user & deployment guides.
 
 ## Resume here
-Start with item 1. Run `pnpm test` first to confirm a green baseline.
+Start with item 3 (cashier payment screens) or item 1–2, whichever the owner prioritises. Run `pnpm test` first to confirm a green baseline.

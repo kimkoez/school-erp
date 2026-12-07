@@ -1,5 +1,8 @@
 # Test results
 
+## 2026-12-07 (2nd) — `pnpm test`: 40 passed / 0 failed (6 files). `pnpm test:e2e` (Chrome): 6 passed / 0 failed.
+`pnpm build` OK, `pnpm lint` clean, `pnpm typecheck` clean.
+
 ## 2026-12-07 — `pnpm test` (Vitest 5, PostgreSQL 16 local)
 35 passed, 0 failed (3 files). Includes boarding split tests (all grades, G10, proportional discount).
 

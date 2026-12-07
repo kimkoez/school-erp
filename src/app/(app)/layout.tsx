@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { requireActor } from "@/modules/auth/session";
+import { can } from "@/modules/auth/permissions";
+import { getDict } from "@/i18n/server";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { logout } from "@/app/actions";
+import { db } from "@/lib/db";
+
+/** App shell. Sidebar lists only modules that are built and that this user may use (spec §36). */
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const actor = await requireActor();
+  const { t, lang } = await getDict();
+  const school = await db.school.findFirst();
+  const nav = [
+    { href: "/", label: t.nav.home, show: can(actor, "dashboard.home") },
+    { href: "/students", label: t.nav.students, show: can(actor, "student.read") },
+  ].filter((n) => n.show);
+  return (
+    <div className="flex min-h-screen">
+      <aside className="hidden w-56 shrink-0 flex-col bg-brand text-brand-fg md:flex">
+        <div className="px-4 py-4 text-sm font-semibold">{(lang === "en" ? school?.nameEn : school?.nameMy) ?? t.appName}</div>
+        <nav className="flex-1 space-y-1 px-2">
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} className="block rounded px-3 py-2 text-sm hover:bg-white/10">
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+          <nav className="flex gap-3 text-sm md:hidden">
+            {nav.map((n) => (
+              <Link key={n.href} href={n.href} className="text-brand">
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            <span className="text-slate-600">{actor.name}</span>
+            <LanguageSwitcher lang={lang} />
+            <form action={logout}>
+              <button className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100">{t.nav.logout}</button>
+            </form>
+          </div>
+        </header>
+        <main className="flex-1 p-4 md:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

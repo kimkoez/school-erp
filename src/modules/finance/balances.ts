@@ -1,4 +1,4 @@
-import type { Tx } from "@/lib/db";
+import type { Db, Tx } from "@/lib/db";
 import { type Kyat, ZERO, sum } from "@/lib/money";
 
 /** Payment statuses whose allocations count as money received. */
@@ -64,4 +64,38 @@ export async function lockAssessment(tx: Tx, assessmentId: string): Promise<void
 /** Lock a student row (serialises credit usage). */
 export async function lockStudent(tx: Tx, studentId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM students WHERE id = ${studentId} FOR UPDATE`;
+}
+
+export interface BulkBalanceRow {
+  assessmentId: string;
+  netFee: Kyat;
+  netPaid: Kyat;
+  outstanding: Kyat;
+  discounts: Kyat;
+}
+
+/**
+ * SQL twin of getAssessmentBalance for lists, dashboards and reports (one query instead of five per student).
+ * Same definitions; tests/integration/balances-bulk.test.ts asserts both agree on every assessment.
+ * Pass `null` to compute for all POSTED assessments.
+ */
+export async function getAssessmentBalancesBulk(tx: Tx | Db, assessmentIds: string[] | null): Promise<Map<string, BulkBalanceRow>> {
+  const rows = await tx.$queryRaw<{ id: string; fee: bigint; disc: bigint; inc: bigint; alloc: bigint; credit: bigint; refund: bigint }[]>`
+    SELECT a.id,
+      COALESCE((SELECT SUM(l.amount) FROM fee_assessment_lines l WHERE l."assessmentId" = a.id), 0)::bigint AS fee,
+      COALESCE((SELECT -SUM(x.amount) FROM fee_adjustments x WHERE x."assessmentId" = a.id AND x.status = 'APPROVED' AND x.amount < 0), 0)::bigint AS disc,
+      COALESCE((SELECT SUM(x.amount) FROM fee_adjustments x WHERE x."assessmentId" = a.id AND x.status = 'APPROVED' AND x.amount > 0), 0)::bigint AS inc,
+      COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa JOIN payments p ON p.id = pa."paymentId"
+                WHERE pa."assessmentId" = a.id AND p.status IN ('CONFIRMED','PARTIALLY_REFUNDED','REFUNDED')), 0)::bigint AS alloc,
+      COALESCE((SELECT SUM(c.amount) FROM credit_applications c WHERE c."assessmentId" = a.id), 0)::bigint AS credit,
+      COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r."assessmentId" = a.id AND r.source = 'ALLOCATED_FEE' AND r.status = 'PAID'), 0)::bigint AS refund
+    FROM student_fee_assessments a
+    WHERE a.status = 'POSTED' AND (${assessmentIds === null} OR a.id = ANY(${assessmentIds ?? []}::text[]))`;
+  const out = new Map<string, BulkBalanceRow>();
+  for (const r of rows) {
+    const netFee = r.fee - r.disc + r.inc;
+    const netPaid = r.alloc + r.credit - r.refund;
+    out.set(r.id, { assessmentId: r.id, netFee, netPaid, outstanding: netFee - netPaid, discounts: r.disc });
+  }
+  return out;
 }
