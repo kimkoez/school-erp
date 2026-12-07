@@ -1,8 +1,7 @@
 import "dotenv/config";
-import { randomBytes } from "node:crypto";
 import { createDb } from "@/lib/db";
 import { seedBaseData } from "@/modules/setup/base-data";
-import { createUser } from "@/modules/users/users";
+import { createUser, generateTempPassword } from "@/modules/users/users";
 
 /**
  * Create a staff account from the server shell (deployment step "create Super Admin").
@@ -21,7 +20,7 @@ async function main() {
   const roles = arg("role").length ? arg("role") : ["SUPER_ADMIN"];
   if (!email) throw new Error("--email is required");
   const generated = !process.env.ADMIN_PASSWORD;
-  const password = process.env.ADMIN_PASSWORD ?? randomBytes(12).toString("base64url");
+  const password = process.env.ADMIN_PASSWORD ?? generateTempPassword();
   const db = createDb();
   try {
     await seedBaseData(db); // idempotent: makes sure roles exist
