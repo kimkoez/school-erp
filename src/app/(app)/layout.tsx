@@ -14,7 +14,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = [
     { href: "/", label: t.nav.home, show: can(actor, "dashboard.home") },
     { href: "/students", label: t.nav.students, show: can(actor, "student.read") },
+    { href: "/tasks", label: t.tasks.nav, show: true },
     { href: "/payments", label: t.pay.nav, show: can(actor, "payment.create") || can(actor, "payment.confirm") },
+    { href: "/reports/monthly", label: t.report.nav, show: can(actor, "report.finance") },
     { href: "/imports/opening", label: t.imports.nav, show: can(actor, "student.import") || can(actor, "import.approve") },
     { href: "/settings/school", label: t.school.nav, show: can(actor, "settings.manage") || can(actor, "account.manage") },
     { href: "/settings/users", label: t.nav.users, show: can(actor, "user.manage") },

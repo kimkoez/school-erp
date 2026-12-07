@@ -48,6 +48,7 @@ export const PERMISSIONS = {
   "settings.manage": "Manage system settings",
   "user.manage": "Manage users, roles and permissions",
   "backup.view": "View backup status",
+  "task.assign": "Assign tasks to staff and see everyone's tasks",
 } as const;
 
 export type PermissionCode = keyof typeof PERMISSIONS;
@@ -62,23 +63,24 @@ export const DEFAULT_ROLES: Record<string, { nameMy: string; nameEn: string; per
     nameEn: "School Owner",
     permissions: [...READ_REPORTS, "budget.manage", "audit.read", "fee.adjustment.approve", "refund.approve",
       "expense.approve", "period.reopen.approve", "payment.duplicate_override", "fee.schedule.approve", "payment.evidence.view",
-      "import.approve"],
+      "import.approve", "task.assign"],
   },
   SUPER_ADMIN: {
     nameMy: "စနစ်စီမံသူ",
     nameEn: "Super Admin",
     // Technical admin. Deliberately has no finance-posting permissions (spec §33).
-    permissions: ["dashboard.home", "settings.manage", "user.manage", "backup.view", "audit.read", "academic_year.manage", "student.read", "student.write", "student.import"],
+    // Owner (2026-12-07): Super Admin may VIEW monthly finance reports; still no posting.
+    permissions: ["dashboard.home", "settings.manage", "user.manage", "backup.view", "audit.read", "academic_year.manage", "student.read", "student.write", "student.import", "report.finance", "dashboard.finance", "task.assign"],
   },
   PRINCIPAL: {
     nameMy: "ကျောင်းအုပ်",
     nameEn: "Principal",
-    permissions: ["dashboard.home", "student.read", "report.finance"],
+    permissions: ["dashboard.home", "student.read", "report.finance", "task.assign"],
   },
   FINANCE_MANAGER: {
     nameMy: "ဘဏ္ဍာရေးမန်နေဂျာ",
     nameEn: "Finance Manager",
-    permissions: ALL.filter((p) => !["settings.manage", "user.manage", "backup.view", "period.reopen.approve"].includes(p)),
+    permissions: ALL.filter((p) => !["settings.manage", "user.manage", "backup.view", "period.reopen.approve", "task.assign"].includes(p)),
   },
   ACCOUNTANT: {
     nameMy: "စာရင်းကိုင်",

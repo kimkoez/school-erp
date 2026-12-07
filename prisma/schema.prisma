@@ -1115,3 +1115,38 @@ model Budget {
   @@unique([financialYearId, month, expenseCategoryId, costCenterId])
   @@map("budgets")
 }
+
+// ───────────────────────────── Staff tasks ─────────────────────────────
+
+/// Simple job assignment (owner request 2026-12-07): Super Admin / Principal / Owner assign work to a staff member.
+model StaffTask {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  assigneeId  String
+  createdBy   String
+  dueDate     DateTime?    @db.Date
+  priority    TaskPriority @default(NORMAL)
+  status      TaskStatus   @default(TODO)
+  doneNote    String?
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([assigneeId, status])
+  @@index([status, dueDate])
+  @@map("staff_tasks")
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}

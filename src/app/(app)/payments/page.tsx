@@ -18,6 +18,7 @@ export default async function PaymentsPage() {
     tenders: { include: { paymentMethod: true, financialAccount: true } },
     allocations: { include: { student: true } },
     receipt: true,
+    evidence: { select: { fileId: true } },
   } as const;
   const pending = await db.payment.findMany({ where: { status: "PENDING_VERIFICATION" }, orderBy: { enteredAt: "asc" }, include });
   const recent = await db.payment.findMany({ where: { status: { not: "PENDING_VERIFICATION" } }, orderBy: { enteredAt: "desc" }, take: 100, include });
@@ -38,7 +39,7 @@ export default async function PaymentsPage() {
         {pending.length === 0 ? (
           <p className="text-sm text-slate-500">{t.common.noResults}</p>
         ) : (
-          <Table head={[t.finance.date, t.pay.student, t.finance.amount, t.finance.method, t.finance.reference, t.pay.receivedBy, ""]}>
+          <Table head={[t.finance.date, t.pay.student, t.finance.amount, t.finance.method, t.finance.reference, t.pay.slip, t.pay.receivedBy, ""]}>
             {pending.map((p) => (
               <tr key={p.id} data-testid="queue-row">
                 <td className="num px-3 py-2">{yangonDateString(p.transactionDate)}</td>
@@ -46,6 +47,16 @@ export default async function PaymentsPage() {
                 <td className="px-3 py-2 text-right"><Money value={p.totalAmount} /></td>
                 <td className="px-3 py-2 text-xs">{method(p)}</td>
                 <td className="px-3 py-2 font-mono text-xs">{refs(p)}</td>
+                <td className="px-3 py-2">
+                  {p.evidence.length && can(actor, "payment.evidence.view")
+                    ? p.evidence.map((e) => (
+                        <a key={e.fileId} href={`/evidence/${e.fileId}`} target="_blank" rel="noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-checked image */}
+                          <img src={`/evidence/${e.fileId}?thumb=1`} alt={t.pay.viewSlip} className="h-16 rounded border" />
+                        </a>
+                      ))
+                    : "—"}
+                </td>
                 <td className="px-3 py-2">{people.get(p.enteredBy) ?? "—"}</td>
                 <td className="px-3 py-2">
                   <QueueActions
