@@ -15,7 +15,9 @@
     "postinstall": "prisma generate",
     "admin:create": "tsx --tsconfig tsconfig.json scripts/create-admin.ts",
     "db:seed:dev": "tsx --tsconfig tsconfig.json scripts/seed-dev.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "year:setup": "tsx --tsconfig tsconfig.json scripts/setup-year.ts",
+    "admin:add-role": "tsx --tsconfig tsconfig.json scripts/add-role.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-myanmar": "^5.3.1",

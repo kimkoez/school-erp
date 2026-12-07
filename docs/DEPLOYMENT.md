@@ -86,6 +86,18 @@ docker compose run --rm tools pnpm admin:create --email you@school.com --name "K
 ```
 ယာယီစကားဝှက်ကို တစ်ကြိမ်သာ ပြပါမည်။ ပထမဆုံး login ဝင်ချိန်တွင် ကိုယ်ပိုင်စကားဝှက် ပြောင်းရပါမည်။ ကျန်ဝန်ထမ်းများကို Website ထဲရှိ **ဝန်ထမ်းအကောင့်များ** မှ ထည့်ပါ။
 
+ကျောင်းပိုင်ရှင်အကောင့်တွင် ငွေကြေးကော်လံများ (ကောက်ရမည်/ကောက်ပြီး/ကျန်) မြင်ရန် SCHOOL_OWNER role ထည့်ပါ:
+```bash
+docker compose run --rm tools pnpm admin:add-role --email you@school.com --role SCHOOL_OWNER
+```
+
+ပညာသင်နှစ်၊ ဘဏ္ဍာရေးနှစ်နှင့် ကျောင်းလခဇယား (spec §8) သတ်မှတ်ခြင်း (ရက်စွဲများကို ကျောင်းမှ အတည်ပြုသည့်အတိုင်း ပြင်ပါ):
+```bash
+docker compose run --rm tools pnpm year:setup --code 2026-2027 --start 2026-06-01 --end 2027-03-31 \
+  --fy-code FY2026-27 --fy-start 2026-04-01 --fy-end 2027-03-31 --approver-email you@school.com
+```
+Approver သည် `fee.schedule.approve` ခွင့်ရှိသူ (ဥပမာ SCHOOL_OWNER) ဖြစ်ရပါမည်။ ထပ် run လျှင် ဘာမှ မပြောင်းပါ။
+
 ## ၁၃။ Application စတင်ခြင်း
 ```bash
 docker compose up -d
