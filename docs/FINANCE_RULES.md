@@ -33,17 +33,21 @@ These are the spec §26 examples. The school's accountant must confirm them befo
 - `transactionDate` = when money moved (drives monthly cash and posting date, in Asia/Yangon).
 - `enteredAt`, `confirmedAt`, `postingDate` are stored separately. A Nov 30 transfer confirmed on Dec 2 posts to November if November is open; a closed period refuses it.
 
+## Confirmed by the owner
+| Rule | Decision | Date |
+|---|---|---|
+| Boarding fee includes day tuition | Yes. G10 boarding = 5,000,000 total; day fee is not added on top. | 2026-12-07 (Kim) |
+
 ## Pending confirmation by the school (spec §49) — demo defaults in use
 | Rule | Demo default in system | Setting key |
 |---|---|---|
-| Boarding fee includes day tuition? | Yes (G10 boarding = 5,000,000 total) | `fees.boardingIncludesTuition` |
-| Academic year start/end | Jun 1 – Mar 31 | `academic.yearDates` |
-| Financial year | Apr 1 – Mar 31 | `finance.fiscalYear` |
+| Academic year start/end | Jun 1 – Mar 31 — **owner will confirm** | `academic.yearDates` |
+| Financial year | Apr 1 – Mar 31 — **owner will confirm** | `finance.fiscalYear` |
 | Revenue recognition | Monthly over the academic year | `accounting.revenueRecognition` |
-| Boarding package split (tuition vs dormitory revenue) | Not split; reported as boarding package | `fees.boardingRevenueSplit` |
+| Boarding package split (tuition vs dormitory revenue) | Tuition = day fee of the same grade, dormitory = the rest (owner direction 2026-12-07, **awaiting reconfirmation**). Discounts shrink both parts proportionally (assumption). | `fees.boardingRevenueSplit` |
 | Shared cost allocation | None; shared costs shown separately | `expenses.sharedCostAllocation` |
-| Refund policy for leavers | None; refund amount decided by staff, previewed, approved | `refunds.policy` |
-| Proration (mid-year join, day↔boarding change) | None; done by approved adjustment | `fees.prorationPolicy` |
+| Refund policy for leavers | **Pending (owner: on hold)**. Refund amount decided by staff, previewed, approved | `refunds.policy` |
+| Proration (mid-year join, day↔boarding change) | **Pending (owner: on hold)**. Done by approved adjustment | `fees.prorationPolicy` |
 | Separate confirmer for payments | Required | `payments.requireSeparateConfirmer` |
 | Payment approval threshold | None | `payments.approvalThreshold` |
 | Original slip retention | 7 years | `evidence.retentionYears` |

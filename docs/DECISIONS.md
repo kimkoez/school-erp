@@ -15,3 +15,5 @@
 | D-011 | 2026-12-07 | Maker-checker on: payment confirm (setting, default on), fee adjustments, fee schedule activation, refunds. Super Admin has no finance-posting permissions. | Spec §33. |
 | D-012 | 2026-12-07 | Auth: better-auth (email + password, DB sessions) — to be wired in the UI phase. | Maintained, self-hosted, no external service (spec §2). |
 | D-013 | 2026-12-07 | Default financial year Apr–Mar and academic year Jun–Mar are **demo assumptions** only (setting not confirmed). | Spec §49. |
+| D-014 | 2026-12-07 | Owner confirmed: boarding fee includes day tuition. | Owner answer. |
+| D-015 | 2026-12-07 | Boarding package revenue split rule `grade_day_fee`: tuition = same-grade day fee, dormitory = remainder; discounts shrink both proportionally. Computed at reporting/recognition time (`src/modules/finance/boarding-split.ts`), not baked into the assessment journal, so a later rule change needs no ledger rewrite. Marked unconfirmed until owner reconfirms. | Owner direction; spec §25. |

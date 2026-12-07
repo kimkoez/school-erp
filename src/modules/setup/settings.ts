@@ -5,8 +5,13 @@ import type { Tx } from "@/lib/db";
  * production Setup Checklist (spec §49). Code always reads the value; it never assumes confirmation.
  */
 export const SETTING_DEFAULTS = {
+  // Confirmed by the owner (Kim) on 2026-12-07.
   "fees.boardingIncludesTuition": { value: true, label: "Boarding fee already includes day-school tuition" },
-  "fees.boardingRevenueSplit": { value: null as null | { tuitionBp: number }, label: "How a boarding package splits into tuition vs dormitory revenue" },
+  // Owner direction 2026-12-07: tuition part = day fee of the same grade, dormitory part = the rest. Awaiting reconfirmation.
+  "fees.boardingRevenueSplit": {
+    value: { method: "grade_day_fee" } as null | { method: "grade_day_fee" },
+    label: "How a boarding package splits into tuition vs dormitory revenue",
+  },
   "payments.requireSeparateConfirmer": { value: true, label: "Payment must be confirmed by someone other than the person who entered it" },
   "payments.approvalThreshold": { value: null as null | string, label: "Amount above which a Finance Manager must confirm" },
   "refunds.policy": { value: null as null | string, label: "Refund policy for leavers" },
