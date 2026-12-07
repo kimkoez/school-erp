@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = [
     { href: "/", label: t.nav.home, show: can(actor, "dashboard.home") },
     { href: "/students", label: t.nav.students, show: can(actor, "student.read") },
+    { href: "/imports/opening", label: t.imports.nav, show: can(actor, "student.import") || can(actor, "import.approve") },
     { href: "/settings/users", label: t.nav.users, show: can(actor, "user.manage") },
   ].filter((n) => n.show);
   return (

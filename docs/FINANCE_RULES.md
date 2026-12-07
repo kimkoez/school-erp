@@ -14,7 +14,7 @@ All amounts are whole kyat. "Live" payment = status CONFIRMED, PARTIALLY_REFUNDE
 | Event | Debit | Credit |
 |---|---|---|
 | Annual fee assessed | AR – students (student) | Deferred tuition / Deferred boarding package / Deferred other fees |
-| Opening balance migration (to build) | AR – students | Opening balance equity (never cash) |
+| Opening balance (paid before go-live, `opening_balances`) | Opening balance equity | AR – students (paid part), Student advances (prepaid part) — never cash |
 | Payment confirmed → fees | Cash / Bank / Wallet GL of each receiving account | AR – students |
 | Payment confirmed → credit | Cash / Bank / Wallet | Student advances (liability) |
 | Credit applied to fees | Student advances | AR – students |

@@ -15,7 +15,8 @@ export interface AssessmentBalance {
   paidAllocated: Kyat; // confirmed payment allocations
   creditApplied: Kyat; // student credit moved onto this assessment
   feeRefunds: Kyat; // money already applied to fees that was refunded
-  netPaid: Kyat; // paidAllocated + creditApplied − feeRefunds
+  openingPaid: Kyat; // paid before go-live, migrated as an opening balance (never cash income)
+  netPaid: Kyat; // paidAllocated + creditApplied + openingPaid − feeRefunds
   outstanding: Kyat; // netFee − netPaid (negative = fees overpaid)
 }
 
@@ -33,6 +34,7 @@ export async function getAssessmentBalance(tx: Tx, assessmentId: string): Promis
   });
   const credits = await tx.creditApplication.findMany({ where: { assessmentId }, select: { amount: true } });
   const refunds = await tx.refund.findMany({ where: { assessmentId, source: "ALLOCATED_FEE", status: "PAID" }, select: { amount: true } });
+  const opening = await tx.openingBalance.findUnique({ where: { assessmentId }, select: { paidBefore: true } });
   const baseFee = sum(lines.filter((l) => BASE_FEE_CATEGORIES.has(l.feeCategory.code)).map((l) => l.amount));
   const extraFees = sum(lines.filter((l) => !BASE_FEE_CATEGORIES.has(l.feeCategory.code)).map((l) => l.amount));
   const discounts = -sum(adjustments.filter((a) => a.amount < ZERO).map((a) => a.amount));
@@ -41,11 +43,12 @@ export async function getAssessmentBalance(tx: Tx, assessmentId: string): Promis
   const paidAllocated = sum(allocations.map((a) => a.amount));
   const creditApplied = sum(credits.map((c) => c.amount));
   const feeRefunds = sum(refunds.map((r) => r.amount));
-  const netPaid = paidAllocated + creditApplied - feeRefunds;
-  return { assessmentId, baseFee, extraFees, discounts, increases, netFee, paidAllocated, creditApplied, feeRefunds, netPaid, outstanding: netFee - netPaid };
+  const openingPaid = opening?.paidBefore ?? ZERO;
+  const netPaid = paidAllocated + creditApplied + openingPaid - feeRefunds;
+  return { assessmentId, baseFee, extraFees, discounts, increases, netFee, paidAllocated, creditApplied, feeRefunds, openingPaid, netPaid, outstanding: netFee - netPaid };
 }
 
-/** Unapplied student credit (advances + overpayments) = advance allocations − applications − credit refunds. */
+/** Unapplied student credit = advance allocations + opening (pre-go-live) credit − applications − credit refunds. */
 export async function getStudentCredit(tx: Tx, studentId: string): Promise<Kyat> {
   const adv = await tx.paymentAllocation.findMany({
     where: { studentId, assessmentId: null, payment: { status: { in: [...LIVE_PAYMENT_STATUSES] } } },
@@ -53,7 +56,8 @@ export async function getStudentCredit(tx: Tx, studentId: string): Promise<Kyat>
   });
   const applied = await tx.creditApplication.findMany({ where: { studentId }, select: { amount: true } });
   const refunded = await tx.refund.findMany({ where: { studentId, source: "STUDENT_CREDIT", status: "PAID" }, select: { amount: true } });
-  return sum(adv.map((a) => a.amount)) - sum(applied.map((a) => a.amount)) - sum(refunded.map((r) => r.amount));
+  const opening = await tx.openingBalance.findMany({ where: { studentId }, select: { creditBefore: true } });
+  return sum(adv.map((a) => a.amount)) + sum(opening.map((o) => o.creditBefore)) - sum(applied.map((a) => a.amount)) - sum(refunded.map((r) => r.amount));
 }
 
 /** Lock an assessment row for the rest of the transaction (serialises concurrent allocations). */
@@ -80,7 +84,7 @@ export interface BulkBalanceRow {
  * Pass `null` to compute for all POSTED assessments.
  */
 export async function getAssessmentBalancesBulk(tx: Tx | Db, assessmentIds: string[] | null): Promise<Map<string, BulkBalanceRow>> {
-  const rows = await tx.$queryRaw<{ id: string; fee: bigint; disc: bigint; inc: bigint; alloc: bigint; credit: bigint; refund: bigint }[]>`
+  const rows = await tx.$queryRaw<{ id: string; fee: bigint; disc: bigint; inc: bigint; alloc: bigint; credit: bigint; refund: bigint; opening: bigint }[]>`
     SELECT a.id,
       COALESCE((SELECT SUM(l.amount) FROM fee_assessment_lines l WHERE l."assessmentId" = a.id), 0)::bigint AS fee,
       COALESCE((SELECT -SUM(x.amount) FROM fee_adjustments x WHERE x."assessmentId" = a.id AND x.status = 'APPROVED' AND x.amount < 0), 0)::bigint AS disc,
@@ -88,13 +92,14 @@ export async function getAssessmentBalancesBulk(tx: Tx | Db, assessmentIds: stri
       COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa JOIN payments p ON p.id = pa."paymentId"
                 WHERE pa."assessmentId" = a.id AND p.status IN ('CONFIRMED','PARTIALLY_REFUNDED','REFUNDED')), 0)::bigint AS alloc,
       COALESCE((SELECT SUM(c.amount) FROM credit_applications c WHERE c."assessmentId" = a.id), 0)::bigint AS credit,
-      COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r."assessmentId" = a.id AND r.source = 'ALLOCATED_FEE' AND r.status = 'PAID'), 0)::bigint AS refund
+      COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r."assessmentId" = a.id AND r.source = 'ALLOCATED_FEE' AND r.status = 'PAID'), 0)::bigint AS refund,
+      COALESCE((SELECT o."paidBefore" FROM opening_balances o WHERE o."assessmentId" = a.id), 0)::bigint AS opening
     FROM student_fee_assessments a
     WHERE a.status = 'POSTED' AND (${assessmentIds === null} OR a.id = ANY(${assessmentIds ?? []}::text[]))`;
   const out = new Map<string, BulkBalanceRow>();
   for (const r of rows) {
     const netFee = r.fee - r.disc + r.inc;
-    const netPaid = r.alloc + r.credit - r.refund;
+    const netPaid = r.alloc + r.credit + r.opening - r.refund;
     out.set(r.id, { assessmentId: r.id, netFee, netPaid, outstanding: netFee - netPaid, discounts: r.disc });
   }
   return out;

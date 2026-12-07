@@ -126,7 +126,7 @@ export async function seedBaseData(db: Db) {
       update: { nameMy: r.nameMy, nameEn: r.nameEn },
     });
     await db.rolePermission.deleteMany({ where: { roleId: role.id } });
-    await db.rolePermission.createMany({ data: r.permissions.map((p) => ({ roleId: role.id, permissionCode: p })) });
+    await db.rolePermission.createMany({ data: [...new Set(r.permissions)].map((p) => ({ roleId: role.id, permissionCode: p })) });
   }
   for (const a of CHART_OF_ACCOUNTS)
     await db.chartOfAccount.upsert({ where: { code: a.code }, create: a, update: { nameEn: a.nameEn, nameMy: a.nameMy } });

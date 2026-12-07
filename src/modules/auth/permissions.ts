@@ -9,6 +9,7 @@ export const PERMISSIONS = {
   "student.read": "View students",
   "student.write": "Create/edit students and guardians",
   "student.import": "Bulk import students / opening balances",
+  "import.approve": "Approve and post a bulk import (fee assessment, discounts, opening balances)",
   "academic_year.manage": "Manage academic years and grades",
   "fee.schedule.manage": "Create fee schedule versions",
   "fee.schedule.approve": "Activate fee schedule versions",
@@ -60,7 +61,8 @@ export const DEFAULT_ROLES: Record<string, { nameMy: string; nameEn: string; per
     nameMy: "ကျောင်းပိုင်ရှင်",
     nameEn: "School Owner",
     permissions: [...READ_REPORTS, "budget.manage", "audit.read", "fee.adjustment.approve", "refund.approve",
-      "expense.approve", "period.reopen.approve", "payment.duplicate_override", "fee.schedule.approve", "payment.evidence.view"],
+      "expense.approve", "period.reopen.approve", "payment.duplicate_override", "fee.schedule.approve", "payment.evidence.view",
+      "import.approve"],
   },
   SUPER_ADMIN: {
     nameMy: "စနစ်စီမံသူ",

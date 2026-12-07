@@ -492,6 +492,7 @@ model StudentFeeAssessment {
   adjustments          FeeAdjustment[]
   allocations          PaymentAllocation[]
   installments         InstallmentPlanItem[]
+  openingBalance       OpeningBalance?
   createdAt            DateTime              @default(now())
 
   @@map("student_fee_assessments")
@@ -711,6 +712,28 @@ model PaymentAllocation {
 }
 
 /// Moves a student's credit balance onto a fee assessment (Dr Student Advances / Cr AR).
+/// Money a student paid BEFORE go-live, known only as a total (spec §7 Opening Balance Migration).
+/// Posted Dr Opening Balance Equity / Cr AR (and Cr Student advances for prepaid credit) on asOfDate.
+/// It is never a Payment, so it never appears in any month's cash income. One per assessment (no double counting).
+model OpeningBalance {
+  id             String               @id @default(cuid())
+  assessmentId   String               @unique
+  studentId      String
+  paidBefore     BigInt // applied to this year's fees
+  creditBefore   BigInt               @default(0) // prepaid / advance kept as student credit
+  asOfDate       DateTime             @db.Date
+  oldReceiptRef  String?
+  note           String?
+  importBatchId  String?
+  journalEntryId String               @unique
+  createdBy      String
+  createdAt      DateTime             @default(now())
+  assessment     StudentFeeAssessment @relation(fields: [assessmentId], references: [id])
+
+  @@index([studentId])
+  @@map("opening_balances")
+}
+
 model CreditApplication {
   id             String   @id @default(cuid())
   studentId      String
