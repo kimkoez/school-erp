@@ -1,0 +1,1086 @@
+// School ERP — Phase 1 schema (Home Dashboard + Finance Management + foundations).
+// Money: every amount column is BIGINT holding whole Myanmar Kyat (MMK). See docs/DECISIONS.md D-003.
+// Ledger tables (journal_entries, journal_lines, audit_logs) are append-only, enforced by DB triggers
+// in prisma/migrations/*_ledger_guards. Never hand-edit balances: they are derived from transactions.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── School & settings ─────────────────────────────
+
+model School {
+  id            String   @id @default(cuid())
+  nameMy        String
+  nameEn        String
+  logoFileId    String?
+  addressMy     String?
+  addressEn     String?
+  phone         String?
+  email         String?
+  primaryColor  String   @default("#1e3a5f")
+  timezone      String   @default("Asia/Yangon")
+  currency      String   @default("MMK")
+  receiptPrefix String   @default("RC")
+  paymentPrefix String   @default("PM")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("schools")
+}
+
+/// Key/value settings for business rules that the school must confirm (see SetupChecklist).
+model SystemSetting {
+  key         String    @id
+  value       Json
+  confirmed   Boolean   @default(false) // business rule confirmed by the school for production use
+  confirmedBy String?
+  confirmedAt DateTime?
+  updatedBy   String?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("system_settings")
+}
+
+/// Atomic counters for payment / receipt / journal numbers. Incremented with UPDATE … RETURNING.
+model NumberSequence {
+  key       String @id // e.g. "receipt:2026"
+  nextValue Int    @default(1)
+
+  @@map("number_sequences")
+}
+
+// ───────────────────────────── Identity & access ─────────────────────────────
+// user/session/account/verification follow the better-auth Prisma adapter contract.
+
+model User {
+  id            String     @id
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  image         String?
+  isActive      Boolean    @default(true)
+  locale        String     @default("my")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  roles         UserRole[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  code        String           @unique // SCHOOL_OWNER, SUPER_ADMIN, PRINCIPAL, FINANCE_MANAGER, ACCOUNTANT, CASHIER, AUDITOR, or custom
+  nameMy      String
+  nameEn      String
+  isSystem    Boolean          @default(false)
+  permissions RolePermission[]
+  users       UserRole[]
+  createdAt   DateTime         @default(now())
+
+  @@map("roles")
+}
+
+model Permission {
+  code        String           @id // e.g. "payment.confirm"
+  description String
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId         String
+  permissionCode String
+  role           Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+
+  @@id([roleId, permissionCode])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+/// Append-only. UPDATE/DELETE are blocked by trigger.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  at         DateTime @default(now())
+  actorId    String?
+  action     String // e.g. "payment.confirm"
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  reason     String?
+  ipAddress  String?
+  userAgent  String?
+
+  @@index([entityType, entityId])
+  @@index([actorId, at])
+  @@map("audit_logs")
+}
+
+/// Maker-checker requests that are not tied to a single entity workflow
+/// (duplicate-warning overrides, period re-open, balance adjustments).
+model ApprovalRequest {
+  id           String         @id @default(cuid())
+  kind         String // "duplicate_override" | "period_reopen" | "account_adjustment" | …
+  entityType   String
+  entityId     String
+  payload      Json?
+  reason       String
+  status       ApprovalStatus @default(PENDING)
+  requestedBy  String
+  requestedAt  DateTime       @default(now())
+  decidedBy    String?
+  decidedAt    DateTime?
+  decisionNote String?
+
+  @@index([status, kind])
+  @@map("approvals")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ───────────────────────────── Calendar ─────────────────────────────
+
+model AcademicYear {
+  id           String             @id @default(cuid())
+  code         String             @unique // "2026-2027"
+  startDate    DateTime           @db.Date
+  endDate      DateTime           @db.Date
+  status       AcademicYearStatus @default(PLANNED)
+  enrollments  Enrollment[]
+  feeSchedules FeeSchedule[]
+  sections     ClassSection[]
+  createdAt    DateTime           @default(now())
+
+  @@map("academic_years")
+}
+
+enum AcademicYearStatus {
+  PLANNED
+  ACTIVE
+  CLOSED
+}
+
+model FinancialYear {
+  id        String            @id @default(cuid())
+  code      String            @unique // "FY2026-27"
+  startDate DateTime          @db.Date
+  endDate   DateTime          @db.Date
+  periods   FinancialPeriod[]
+
+  @@map("financial_years")
+}
+
+/// Monthly accounting periods. Posting into a CLOSED period is rejected by the posting service and by trigger.
+model FinancialPeriod {
+  id              String         @id @default(cuid())
+  financialYearId String
+  financialYear   FinancialYear  @relation(fields: [financialYearId], references: [id])
+  code            String         @unique // "2026-11"
+  startDate       DateTime       @db.Date
+  endDate         DateTime       @db.Date
+  status          PeriodStatus   @default(OPEN)
+  closedBy        String?
+  closedAt        DateTime?
+  journalEntries  JournalEntry[]
+
+  @@map("financial_periods")
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+}
+
+// ───────────────────────────── Students ─────────────────────────────
+
+model Grade {
+  id          String            @id @default(cuid())
+  code        String            @unique // KG, G1 … G12
+  nameMy      String
+  nameEn      String
+  sortOrder   Int
+  sections    ClassSection[]
+  enrollments Enrollment[]
+  rates       FeeScheduleRate[]
+
+  @@map("grades")
+}
+
+model ClassSection {
+  id             String       @id @default(cuid())
+  academicYearId String
+  gradeId        String
+  name           String // "A", "B"
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+  grade          Grade        @relation(fields: [gradeId], references: [id])
+  enrollments    Enrollment[]
+
+  @@unique([academicYearId, gradeId, name])
+  @@map("class_sections")
+}
+
+/// Permanent master record. studentNo never changes across years.
+model Student {
+  id            String              @id @default(cuid())
+  studentNo     String              @unique
+  nameMy        String
+  nameEn        String?
+  status        StudentStatus       @default(ACTIVE)
+  admissionDate DateTime?           @db.Date
+  phone         String?
+  altPhone      String?
+  financeNote   String?
+  /// lower-cased, NFC-normalised concat of names/phones for fast search (pg_trgm index in migration)
+  searchText    String              @default("")
+  guardians     StudentGuardian[]
+  enrollments   Enrollment[]
+  allocations   PaymentAllocation[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([status])
+  @@map("students")
+}
+
+enum StudentStatus {
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+  GRADUATED
+  TRANSFERRED
+}
+
+model Guardian {
+  id        String            @id @default(cuid())
+  nameMy    String
+  nameEn    String?
+  phone     String?
+  altPhone  String?
+  students  StudentGuardian[]
+  payments  Payment[]
+  createdAt DateTime          @default(now())
+
+  @@index([phone])
+  @@map("guardians")
+}
+
+model StudentGuardian {
+  studentId    String
+  guardianId   String
+  relationship String // FATHER, MOTHER, GUARDIAN, OTHER
+  isPrimary    Boolean  @default(false)
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian     Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, guardianId])
+  @@map("student_guardians")
+}
+
+/// One row per student per academic year: grade, section, day/boarding.
+model Enrollment {
+  id             String                @id @default(cuid())
+  studentId      String
+  academicYearId String
+  gradeId        String
+  sectionId      String?
+  studentType    StudentType
+  startDate      DateTime              @db.Date
+  endDate        DateTime?             @db.Date
+  status         EnrollmentStatus      @default(ACTIVE)
+  student        Student               @relation(fields: [studentId], references: [id])
+  academicYear   AcademicYear          @relation(fields: [academicYearId], references: [id])
+  grade          Grade                 @relation(fields: [gradeId], references: [id])
+  section        ClassSection?         @relation(fields: [sectionId], references: [id])
+  assessment     StudentFeeAssessment?
+  createdAt      DateTime              @default(now())
+
+  @@unique([studentId, academicYearId])
+  @@index([academicYearId, gradeId, studentType])
+  @@map("enrollments")
+}
+
+enum StudentType {
+  DAY
+  BOARDING
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  ENDED
+}
+
+model ImportBatch {
+  id        String   @id @default(cuid())
+  kind      String // "students" | "opening_balances" | "historical_payments" | "bank_statement"
+  fileName  String
+  fileHash  String
+  status    String // "previewed" | "committed" | "failed"
+  totalRows Int
+  okRows    Int
+  errorRows Int
+  errors    Json?
+  summary   Json?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@map("import_batches")
+}
+
+// ───────────────────────────── Fees ─────────────────────────────
+
+model FeeCategory {
+  id                  String              @id @default(cuid())
+  code                String              @unique // TUITION, BOARDING_PACKAGE, ADMISSION, BOOKS, UNIFORM, BUS, EXAM, EXTRA_CLASS, OTHER
+  nameMy              String
+  nameEn              String
+  /// account credited when the fee is assessed (normally a deferred-revenue liability)
+  assessmentAccountId String
+  /// account credited when deferred revenue is recognised as earned
+  revenueAccountId    String
+  costCenterCode      String? // DAY_SCHOOL / DORMITORY / … (null = follow student type)
+  isActive            Boolean             @default(true)
+  assessmentAccount   ChartOfAccount      @relation("FeeCatAssessAcct", fields: [assessmentAccountId], references: [id])
+  revenueAccount      ChartOfAccount      @relation("FeeCatRevenueAcct", fields: [revenueAccountId], references: [id])
+  rates               FeeScheduleRate[]
+  lines               FeeAssessmentLine[]
+
+  @@map("fee_categories")
+}
+
+model FeeSchedule {
+  id             String               @id @default(cuid())
+  academicYearId String
+  name           String
+  academicYear   AcademicYear         @relation(fields: [academicYearId], references: [id])
+  versions       FeeScheduleVersion[]
+
+  @@unique([academicYearId, name])
+  @@map("fee_schedules")
+}
+
+/// Rates are versioned. Assessments point at the version used, so new versions never change old assessments.
+model FeeScheduleVersion {
+  id                      String                 @id @default(cuid())
+  feeScheduleId           String
+  versionNo               Int
+  effectiveFrom           DateTime               @db.Date
+  status                  FeeVersionStatus       @default(DRAFT)
+  /// true = boarding amount already includes day tuition (spec §8 default; must be confirmed by school)
+  boardingIncludesTuition Boolean                @default(true)
+  note                    String?
+  createdBy               String
+  approvedBy              String?
+  approvedAt              DateTime?
+  feeSchedule             FeeSchedule            @relation(fields: [feeScheduleId], references: [id])
+  rates                   FeeScheduleRate[]
+  assessments             StudentFeeAssessment[]
+  createdAt               DateTime               @default(now())
+
+  @@unique([feeScheduleId, versionNo])
+  @@map("fee_schedule_versions")
+}
+
+enum FeeVersionStatus {
+  DRAFT
+  ACTIVE
+  SUPERSEDED
+}
+
+model FeeScheduleRate {
+  id            String             @id @default(cuid())
+  versionId     String
+  gradeId       String
+  studentType   StudentType
+  feeCategoryId String
+  amount        BigInt
+  version       FeeScheduleVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  grade         Grade              @relation(fields: [gradeId], references: [id])
+  feeCategory   FeeCategory        @relation(fields: [feeCategoryId], references: [id])
+
+  @@unique([versionId, gradeId, studentType, feeCategoryId])
+  @@map("fee_schedule_rates")
+}
+
+/// Exactly one annual assessment per enrollment (unique enrollmentId) — prevents double assessment.
+model StudentFeeAssessment {
+  id                   String                @id @default(cuid())
+  enrollmentId         String                @unique
+  feeScheduleVersionId String?
+  kind                 AssessmentKind        @default(ANNUAL)
+  status               AssessmentStatus      @default(DRAFT)
+  postedAt             DateTime?
+  postedBy             String?
+  journalEntryId       String?               @unique
+  enrollment           Enrollment            @relation(fields: [enrollmentId], references: [id])
+  feeScheduleVersion   FeeScheduleVersion?   @relation(fields: [feeScheduleVersionId], references: [id])
+  lines                FeeAssessmentLine[]
+  adjustments          FeeAdjustment[]
+  allocations          PaymentAllocation[]
+  installments         InstallmentPlanItem[]
+  createdAt            DateTime              @default(now())
+
+  @@map("student_fee_assessments")
+}
+
+enum AssessmentKind {
+  ANNUAL
+  OPENING_BALANCE // migrated balance from before go-live; posted against Opening Balance Equity, never cash
+}
+
+enum AssessmentStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+model FeeAssessmentLine {
+  id            String               @id @default(cuid())
+  assessmentId  String
+  feeCategoryId String
+  description   String?
+  amount        BigInt
+  source        String               @default("SCHEDULE") // SCHEDULE | CUSTOM | OPENING
+  assessment    StudentFeeAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  feeCategory   FeeCategory          @relation(fields: [feeCategoryId], references: [id])
+
+  @@map("fee_assessment_lines")
+}
+
+model Scholarship {
+  id          String          @id @default(cuid())
+  code        String          @unique
+  nameMy      String
+  nameEn      String
+  percent     Int? // basis points (10000 = 100%)
+  fixedAmount BigInt?
+  isActive    Boolean         @default(true)
+  adjustments FeeAdjustment[]
+
+  @@map("scholarships")
+}
+
+/// Discounts, scholarships and fee changes. Only APPROVED rows affect balances.
+/// amount is signed: negative reduces what the student owes.
+model FeeAdjustment {
+  id             String               @id @default(cuid())
+  assessmentId   String
+  type           AdjustmentType
+  amount         BigInt
+  percentBp      Int? // when entered as a percentage, the basis points used to compute amount
+  scholarshipId  String?
+  reason         String
+  effectiveDate  DateTime             @db.Date
+  status         ApprovalStatus       @default(PENDING)
+  requestedBy    String
+  requestedAt    DateTime             @default(now())
+  approvedBy     String?
+  approvedAt     DateTime?
+  journalEntryId String?              @unique
+  assessment     StudentFeeAssessment @relation(fields: [assessmentId], references: [id])
+  scholarship    Scholarship?         @relation(fields: [scholarshipId], references: [id])
+
+  @@index([assessmentId, status])
+  @@map("fee_adjustments")
+}
+
+enum AdjustmentType {
+  DISCOUNT_FIXED
+  DISCOUNT_PERCENT
+  SCHOLARSHIP
+  SIBLING_DISCOUNT
+  SPECIAL_DISCOUNT
+  FEE_INCREASE
+  FEE_DECREASE
+  STUDENT_TYPE_CHANGE
+}
+
+/// Agreed due dates. Only balances past an agreed due date count as overdue.
+model InstallmentPlanItem {
+  id           String               @id @default(cuid())
+  assessmentId String
+  dueDate      DateTime             @db.Date
+  amountDue    BigInt
+  note         String?
+  createdBy    String
+  createdAt    DateTime             @default(now())
+  assessment   StudentFeeAssessment @relation(fields: [assessmentId], references: [id])
+
+  @@index([assessmentId, dueDate])
+  @@map("installment_schedules")
+}
+
+// ───────────────────────────── Money accounts ─────────────────────────────
+
+model PaymentMethod {
+  id                String          @id @default(cuid())
+  code              String          @unique // CASH, KBZPAY, WAVEPAY, AYAPAY, CBPAY, KBZ_MBANKING, AYA_MBANKING, CB_MBANKING, BANK_TRANSFER, CHEQUE, OTHER
+  nameMy            String
+  nameEn            String
+  kind              MethodKind
+  requiresReference Boolean         @default(true)
+  ocrTemplate       String? // OCR template id, if any
+  isActive          Boolean         @default(true)
+  tenders           PaymentTender[]
+
+  @@map("payment_methods")
+}
+
+enum MethodKind {
+  CASH
+  WALLET
+  BANK
+  CHEQUE
+  OTHER
+}
+
+/// A real place money sits (cash box, bank account, wallet). Linked 1:1 to a GL asset account.
+model FinancialAccount {
+  id                String                @id @default(cuid())
+  name              String
+  type              MethodKind
+  identifierMasked  String? // e.g. "****1234" — never the full number
+  glAccountId       String                @unique
+  isActive          Boolean               @default(true)
+  lastReconciledAt  DateTime?
+  reconciledBalance BigInt?
+  glAccount         ChartOfAccount        @relation(fields: [glAccountId], references: [id])
+  tenders           PaymentTender[]
+  statementImports  BankStatementImport[]
+  createdAt         DateTime              @default(now())
+
+  @@map("financial_accounts")
+}
+
+// ───────────────────────────── Payments ─────────────────────────────
+
+/// One real-world receipt of money (may cover several students and several tenders).
+model Payment {
+  id                String              @id @default(cuid())
+  paymentNo         String              @unique
+  idempotencyKey    String              @unique
+  guardianId        String?
+  status            PaymentStatus       @default(DRAFT)
+  totalAmount       BigInt
+  transactionDate   DateTime // when money actually moved (drives monthly cash reports)
+  enteredAt         DateTime            @default(now())
+  enteredBy         String
+  submittedAt       DateTime?
+  confirmedBy       String?
+  confirmedAt       DateTime?
+  postingDate       DateTime?           @db.Date // accounting date of the journal
+  journalEntryId    String?             @unique
+  reversalJournalId String?             @unique
+  reversedBy        String?
+  reversedAt        DateTime?
+  rejectReason      String?
+  isHistorical      Boolean             @default(false) // imported pre-go-live; excluded from current cash
+  note              String?
+  guardian          Guardian?           @relation(fields: [guardianId], references: [id])
+  tenders           PaymentTender[]
+  allocations       PaymentAllocation[]
+  evidence          PaymentEvidence[]
+  receipt           Receipt?
+  refunds           Refund[]
+
+  @@index([status, transactionDate])
+  @@index([enteredBy, enteredAt])
+  @@map("payments")
+}
+
+enum PaymentStatus {
+  DRAFT
+  PENDING_VERIFICATION
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  REVERSED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+/// How the money came in: cash + bank split etc. Sum(tenders) = payment.totalAmount.
+model PaymentTender {
+  id                 String           @id @default(cuid())
+  paymentId          String
+  paymentMethodId    String
+  financialAccountId String
+  amount             BigInt
+  /// provider transaction id, stored verbatim as text (leading zeros preserved), normalised upper-case
+  transactionRef     String?
+  slipNo             String?
+  /// true while the payment is live (not rejected/cancelled). A partial unique index on
+  /// (financial_account_id, transaction_ref) WHERE ref_active blocks re-use of one slip.
+  refActive          Boolean          @default(true)
+  payment            Payment          @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  paymentMethod      PaymentMethod    @relation(fields: [paymentMethodId], references: [id])
+  financialAccount   FinancialAccount @relation(fields: [financialAccountId], references: [id])
+
+  @@index([transactionRef])
+  @@map("payment_tenders")
+}
+
+/// Where the money goes: a student's fee assessment, or the student's credit (advance) balance.
+model PaymentAllocation {
+  id           String                @id @default(cuid())
+  paymentId    String
+  studentId    String
+  assessmentId String? // null => student advance / credit
+  amount       BigInt
+  payment      Payment               @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  student      Student               @relation(fields: [studentId], references: [id])
+  assessment   StudentFeeAssessment? @relation(fields: [assessmentId], references: [id])
+
+  @@index([studentId])
+  @@index([assessmentId])
+  @@map("payment_allocations")
+}
+
+/// Moves a student's credit balance onto a fee assessment (Dr Student Advances / Cr AR).
+model CreditApplication {
+  id             String   @id @default(cuid())
+  studentId      String
+  assessmentId   String
+  amount         BigInt
+  appliedBy      String
+  appliedAt      DateTime @default(now())
+  journalEntryId String?  @unique
+
+  @@index([studentId])
+  @@map("credit_applications")
+}
+
+model StoredFile {
+  id              String   @id @default(cuid())
+  purpose         String // payment_evidence | expense_invoice | income_evidence | logo
+  storageKey      String   @unique // opaque, never contains personal data
+  optimizedKey    String?
+  thumbKey        String?
+  mimeType        String
+  originalSize    Int
+  optimizedSize   Int?
+  sha256Original  String
+  sha256Optimized String?
+  perceptualHash  String?
+  uploadedBy      String
+  uploadedAt      DateTime @default(now())
+
+  @@index([sha256Original])
+  @@map("stored_files")
+}
+
+model PaymentEvidence {
+  id                 String  @id @default(cuid())
+  paymentId          String
+  fileId             String  @unique
+  verificationStatus String  @default("UNVERIFIED") // UNVERIFIED | MATCHED_BANK | VERIFIED_MANUAL | SUSPECT
+  payment            Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@map("payment_evidence")
+}
+
+/// OCR results cached by (file hash, engine version). Never guesses: unreadable fields are null.
+model OcrExtraction {
+  id         String   @id @default(cuid())
+  fileHash   String
+  ocrVersion String
+  templateId String?
+  fields     Json
+  confidence Json?
+  rawText    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([fileHash, ocrVersion])
+  @@map("ocr_extractions")
+}
+
+/// School-issued receipt. Snapshot freezes balances at issue time; reprints never create payments.
+model Receipt {
+  id         String   @id @default(cuid())
+  receiptNo  String   @unique
+  paymentId  String   @unique
+  issuedAt   DateTime @default(now())
+  issuedBy   String
+  snapshot   Json
+  printCount Int      @default(0)
+  payment    Payment  @relation(fields: [paymentId], references: [id])
+
+  @@map("receipts")
+}
+
+model Refund {
+  id                 String       @id @default(cuid())
+  refundNo           String       @unique
+  studentId          String
+  paymentId          String?
+  assessmentId       String? // set when refunding money already applied to fees
+  source             RefundSource
+  amount             BigInt
+  financialAccountId String
+  reason             String
+  status             RefundStatus @default(PENDING)
+  requestedBy        String
+  requestedAt        DateTime     @default(now())
+  approvedBy         String?
+  approvedAt         DateTime?
+  paidAt             DateTime?
+  journalEntryId     String?      @unique
+  payment            Payment?     @relation(fields: [paymentId], references: [id])
+
+  @@index([studentId])
+  @@map("refunds")
+}
+
+enum RefundSource {
+  STUDENT_CREDIT // refunding an unapplied advance: Dr Student Advances / Cr Cash
+  ALLOCATED_FEE // refunding fees already paid: requires an approved fee adjustment first
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
+// ───────────────────────────── Income, expenses, transfers ─────────────────────────────
+
+model CostCenter {
+  id     String @id @default(cuid())
+  code   String @unique // DAY_SCHOOL, DORMITORY, GENERAL_ADMIN, SHARED
+  nameMy String
+  nameEn String
+
+  @@map("cost_centers")
+}
+
+model OtherIncome {
+  id                 String   @id @default(cuid())
+  incomeNo           String   @unique
+  revenueAccountId   String
+  description        String
+  amount             BigInt
+  transactionDate    DateTime
+  financialAccountId String
+  paymentMethodId    String
+  costCenterId       String?
+  evidenceFileId     String?
+  receivedBy         String
+  status             String   @default("POSTED") // POSTED | REVERSED
+  journalEntryId     String?  @unique
+  createdAt          DateTime @default(now())
+
+  @@map("other_incomes")
+}
+
+model ExpenseCategory {
+  id                  String  @id @default(cuid())
+  code                String  @unique
+  nameMy              String
+  nameEn              String
+  glAccountId         String
+  defaultCostCenterId String?
+  approvalThreshold   BigInt? // above this amount a FINANCE_MANAGER (not the submitter) must approve
+  isPayroll           Boolean @default(false)
+  isActive            Boolean @default(true)
+
+  @@map("expense_categories")
+}
+
+model Vendor {
+  id    String  @id @default(cuid())
+  name  String
+  phone String?
+  note  String?
+
+  @@map("vendors")
+}
+
+model Expense {
+  id                 String        @id @default(cuid())
+  expenseNo          String        @unique
+  expenseDate        DateTime      @db.Date
+  categoryId         String
+  description        String
+  amount             BigInt
+  vendorId           String?
+  costCenterId       String?
+  financialAccountId String?
+  paymentMethodId    String?
+  attachmentFileId   String?
+  status             ExpenseStatus @default(DRAFT)
+  submittedBy        String
+  submittedAt        DateTime?
+  approvedBy         String?
+  approvedAt         DateTime?
+  paidBy             String?
+  paidAt             DateTime?
+  accrualJournalId   String?       @unique
+  paymentJournalId   String?       @unique
+  note               String?
+  createdAt          DateTime      @default(now())
+
+  @@index([status, expenseDate])
+  @@map("expenses")
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+model InternalTransfer {
+  id             String   @id @default(cuid())
+  transferNo     String   @unique
+  fromAccountId  String
+  toAccountId    String
+  amount         BigInt
+  fee            BigInt   @default(0)
+  transferDate   DateTime
+  reference      String?
+  createdBy      String
+  journalEntryId String?  @unique
+  createdAt      DateTime @default(now())
+
+  @@map("internal_transfers")
+}
+
+// ───────────────────────────── Accounting ─────────────────────────────
+
+model ChartOfAccount {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  nameMy           String
+  nameEn           String
+  type             AccountType
+  parentId         String?
+  isPostable       Boolean           @default(true)
+  /// stable key used by code, e.g. "AR_STUDENTS", "STUDENT_ADVANCES"
+  systemKey        String?           @unique
+  isActive         Boolean           @default(true)
+  parent           ChartOfAccount?   @relation("CoaTree", fields: [parentId], references: [id])
+  children         ChartOfAccount[]  @relation("CoaTree")
+  lines            JournalLine[]
+  financialAccount FinancialAccount?
+  feeCatAssess     FeeCategory[]     @relation("FeeCatAssessAcct")
+  feeCatRevenue    FeeCategory[]     @relation("FeeCatRevenueAcct")
+
+  @@map("chart_of_accounts")
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+/// Immutable once inserted. Corrections are new entries with reversalOfId set.
+/// A deferred constraint trigger rejects any entry whose debits != credits at commit.
+model JournalEntry {
+  id           String          @id @default(cuid())
+  entryNo      String          @unique
+  entryDate    DateTime        @db.Date
+  periodId     String
+  description  String
+  sourceType   String // payment | payment_reversal | assessment | adjustment | refund | expense_accrual | expense_payment | other_income | transfer | credit_application | revenue_recognition | opening_balance | manual
+  sourceId     String?
+  reversalOfId String?         @unique
+  createdBy    String
+  createdAt    DateTime        @default(now())
+  period       FinancialPeriod @relation(fields: [periodId], references: [id])
+  reversalOf   JournalEntry?   @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry?   @relation("Reversal")
+  lines        JournalLine[]
+
+  @@index([sourceType, sourceId])
+  @@index([entryDate])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id           String         @id @default(cuid())
+  entryId      String
+  accountId    String
+  debit        BigInt         @default(0)
+  credit       BigInt         @default(0)
+  studentId    String? // student subledger dimension (AR / advances)
+  costCenterId String?
+  memo         String?
+  entry        JournalEntry   @relation(fields: [entryId], references: [id])
+  account      ChartOfAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([studentId, accountId])
+  @@map("journal_lines")
+}
+
+// ───────────────────────────── Reconciliation & cash control ─────────────────────────────
+
+model BankStatementImport {
+  id                 String              @id @default(cuid())
+  financialAccountId String
+  fileName           String
+  fileHash           String
+  periodFrom         DateTime?           @db.Date
+  periodTo           DateTime?           @db.Date
+  rowCount           Int
+  duplicateRows      Int                 @default(0)
+  importedBy         String
+  importedAt         DateTime            @default(now())
+  financialAccount   FinancialAccount    @relation(fields: [financialAccountId], references: [id])
+  lines              BankStatementLine[]
+
+  @@unique([financialAccountId, fileHash])
+  @@map("bank_statement_imports")
+}
+
+/// Importing statement lines NEVER creates income. They are only matched to existing ledger lines.
+model BankStatementLine {
+  id                 String                    @id @default(cuid())
+  importId           String
+  financialAccountId String
+  txnDate            DateTime
+  description        String?
+  reference          String?
+  amount             BigInt // positive = money in, negative = money out
+  runningBalance     BigInt?
+  rowHash            String
+  status             String                    @default("UNMATCHED") // UNMATCHED | MATCHED | IGNORED
+  import             BankStatementImport       @relation(fields: [importId], references: [id])
+  matchItems         ReconciliationMatchItem[]
+
+  @@unique([financialAccountId, rowHash])
+  @@index([financialAccountId, status])
+  @@map("bank_statement_lines")
+}
+
+model ReconciliationMatch {
+  id        String                    @id @default(cuid())
+  status    String                    @default("CONFIRMED") // CONFIRMED | UNDONE
+  note      String?
+  createdBy String
+  createdAt DateTime                  @default(now())
+  items     ReconciliationMatchItem[]
+
+  @@map("reconciliation_matches")
+}
+
+model ReconciliationMatchItem {
+  id              String              @id @default(cuid())
+  matchId         String
+  statementLineId String?
+  journalLineId   String?
+  match           ReconciliationMatch @relation(fields: [matchId], references: [id])
+  statementLine   BankStatementLine?  @relation(fields: [statementLineId], references: [id])
+
+  @@index([journalLineId])
+  @@map("reconciliation_match_items")
+}
+
+model CashRegisterSession {
+  id                 String    @id @default(cuid())
+  cashierId          String
+  financialAccountId String
+  businessDate       DateTime  @db.Date
+  openingBalance     BigInt
+  expectedBalance    BigInt?
+  countedBalance     BigInt?
+  difference         BigInt?
+  differenceReason   String?
+  status             String    @default("OPEN") // OPEN | SUBMITTED | APPROVED | RETURNED
+  reviewedBy         String?
+  approvedBy         String?
+  closedAt           DateTime?
+
+  @@unique([cashierId, financialAccountId, businessDate])
+  @@map("cash_register_sessions")
+}
+
+model Budget {
+  id                String  @id @default(cuid())
+  financialYearId   String
+  month             Int? // 1-12, null = annual
+  expenseCategoryId String?
+  costCenterId      String?
+  amount            BigInt
+  note              String?
+
+  @@unique([financialYearId, month, expenseCategoryId, costCenterId])
+  @@map("budgets")
+}
