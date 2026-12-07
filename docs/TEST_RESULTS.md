@@ -1,5 +1,7 @@
 # Test results
 
+## 2026-12-07 (3rd) — `pnpm test`: 44 passed / 0 failed (7 files). `pnpm test:e2e` (Chrome): 9 passed / 0 failed (adds user management + forced password change).
+
 ## 2026-12-07 (2nd) — `pnpm test`: 40 passed / 0 failed (6 files). `pnpm test:e2e` (Chrome): 6 passed / 0 failed.
 `pnpm build` OK, `pnpm lint` clean, `pnpm typecheck` clean.
 

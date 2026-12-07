@@ -26,8 +26,9 @@ async function main() {
   try {
     await seedBaseData(db); // idempotent: makes sure roles exist
     await createUser(db, null, { name, email, password, roleCodes: roles });
+    if (generated) await db.user.update({ where: { email: email.toLowerCase() }, data: { mustChangePassword: true } });
     console.log(`Created ${email} with roles ${roles.join(", ")}.`);
-    if (generated) console.log(`Temporary password (shown once, change after first login): ${password}`);
+    if (generated) console.log(`Temporary password (shown once; must be changed at first login): ${password}`);
   } finally {
     await db.$disconnect();
   }

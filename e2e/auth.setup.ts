@@ -1,7 +1,7 @@
 import { test as setup, expect } from "@playwright/test";
 
 const PASSWORD = process.env.E2E_PASSWORD ?? "DevPassword123";
-const USERS = ["fm@example.test", "cashier@example.test"];
+const USERS = ["admin@example.test", "fm@example.test", "cashier@example.test"];
 
 for (const email of USERS) {
   setup(`login ${email}`, async ({ page }) => {

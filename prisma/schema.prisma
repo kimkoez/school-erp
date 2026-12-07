@@ -59,18 +59,20 @@ model NumberSequence {
 // user/session/account/verification follow the better-auth Prisma adapter contract.
 
 model User {
-  id            String     @id
-  name          String
-  email         String     @unique
-  emailVerified Boolean    @default(false)
-  image         String?
-  isActive      Boolean    @default(true)
-  locale        String     @default("my")
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  roles         UserRole[]
+  id                 String     @id
+  name               String
+  email              String     @unique
+  emailVerified      Boolean    @default(false)
+  image              String?
+  isActive           Boolean    @default(true)
+  /// set when an admin creates the account or resets the password; user must choose their own at next login
+  mustChangePassword Boolean    @default(false)
+  locale             String     @default("my")
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  roles              UserRole[]
 
   @@map("users")
 }
@@ -309,6 +311,7 @@ model Student {
   updatedAt     DateTime            @updatedAt
 
   @@index([status])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_search_trgm")
   @@map("students")
 }
 
@@ -331,6 +334,7 @@ model Guardian {
   createdAt DateTime          @default(now())
 
   @@index([phone])
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "guardians_phone_trgm")
   @@map("guardians")
 }
 

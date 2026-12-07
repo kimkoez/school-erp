@@ -13,10 +13,11 @@ _Last updated: 2026-12-07 (2nd update)_
 - Students: create (with guardian, enrollment, optional fee assessment in one transaction), permanent auto IDs, search by ID / Myanmar or English name / parent name / phone in any format (pg_trgm), grade/type/year filters, server-side pagination, list balances from bulk engine (tested equal to per-assessment engine).
 - Student finance profile: net fee, paid, outstanding, credit, paid %, discounts, provisional boarding split, guardian & siblings, payment history, adjustments.
 - Home page: real counts and fee totals for the active academic year (no charts yet).
+- User management (Super Admin): add staff with roles and a one-time temporary password, change roles, deactivate/reactivate, issue new password. Forced own-password change at first login. Guards: no self role change/deactivation, last active Super Admin protected, sessions revoked on role/password changes; all audited.
 - E2E (Playwright + Chrome): login, wrong password, create G10 boarding student, search by parent name/phone, language switch, cashier blocked from creating students.
 
 ## Not started / next
-1. Users & roles admin screens; school settings (name, logo, colors, receipt prefixes); academic years, grades/sections, fee schedule screens.
+1. Custom roles/permission editor; school settings (name, logo, colors, receipt prefixes); academic years, grades/sections, fee schedule screens.
 2. Excel/CSV student import with preview, validation, error report, history; guardian de-duplication by phone (sibling linking); opening-balance migration.
 3. Cashier screens: search → student finance profile → record payment → verification queue → receipt PDF/print.
 4. Payment evidence upload (browser compression, S3/R2 adapter, signed URLs), OCR (Tesseract.js) + review screen, image-hash duplicates.

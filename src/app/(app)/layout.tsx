@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = [
     { href: "/", label: t.nav.home, show: can(actor, "dashboard.home") },
     { href: "/students", label: t.nav.students, show: can(actor, "student.read") },
+    { href: "/settings/users", label: t.nav.users, show: can(actor, "user.manage") },
   ].filter((n) => n.show);
   return (
     <div className="flex min-h-screen">
@@ -37,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="text-slate-600">{actor.name}</span>
+            <a href="/account/password" className="text-slate-600 hover:underline" title={t.nav.myPassword}>{actor.name}</a>
             <LanguageSwitcher lang={lang} />
             <form action={logout}>
               <button className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100">{t.nav.logout}</button>
