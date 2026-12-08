@@ -5,6 +5,7 @@ import { requireActor } from "@/modules/auth/session";
 import { DomainError } from "@/modules/common/errors";
 import { updateSchoolProfile, addFinancialAccount, setFinancialAccountActive } from "@/modules/setup/school";
 import { setSetting } from "@/modules/setup/settings";
+import { uploadSchoolLogo, removeSchoolLogo } from "@/modules/setup/logo";
 
 export type SettingsState = { error?: string; ok?: boolean };
 
@@ -47,5 +48,25 @@ export async function toggleAccountAction(_: SettingsState, fd: FormData): Promi
     return fail(e);
   }
   revalidatePath("/settings/school");
+  return { ok: true };
+}
+
+export async function uploadLogoAction(_: SettingsState, fd: FormData): Promise<SettingsState> {
+  const actor = await requireActor("settings.manage");
+  try {
+    const f = fd.get("logo");
+    if (!(f instanceof File) || f.size === 0) return { error: "ပုံ ရွေးပါ" };
+    await uploadSchoolLogo(db, actor, { data: Buffer.from(await f.arrayBuffer()), mimeType: f.type });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function removeLogoAction(_: SettingsState, _fd: FormData): Promise<SettingsState> {
+  const actor = await requireActor("settings.manage");
+  await removeSchoolLogo(db, actor);
+  revalidatePath("/", "layout");
   return { ok: true };
 }

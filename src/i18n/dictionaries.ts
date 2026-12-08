@@ -208,6 +208,8 @@ export const my = {
   },
   school: {
     nav: "ကျောင်းအချက်အလက်",
+    logo: "ကျောင်း Logo", noLogo: "Logo မရှိသေး", uploadLogo: "Logo တင်မည်", removeLogo: "Logo ဖြုတ်မည်",
+    logoHint: "PNG (နောက်ခံ အကြည်) အကောင်းဆုံး။ ဘေးမီနူး၊ Login စာမျက်နှာ၊ ပြေစာ ခေါင်းစီးနှင့် ပြေစာ နောက်ခံ ရေစာ (watermark) တွင် ပြပါမည်။",
     title: "ကျောင်းအချက်အလက်နှင့် ငွေလက်ခံ Account များ",
     nameMy: "ကျောင်းအမည် (မြန်မာ)", nameEn: "ကျောင်းအမည် (English)", addressMy: "လိပ်စာ (မြန်မာ)", addressEn: "လိပ်စာ (English)",
     phone: "ဖုန်း", email: "Email", saved: "သိမ်းပြီးပါပြီ။",
@@ -351,7 +353,9 @@ export const en: Dictionary = {
     reversed: "Reversed", byMethod: "By method", byReceiver: "By receiver", byAccount: "By account", byDay: "By day", list: "Payments",
   },
   school: {
-    nav: "School", title: "School details and receiving accounts", nameMy: "School name (Myanmar)", nameEn: "School name (English)",
+    nav: "School", logo: "School logo", noLogo: "No logo yet", uploadLogo: "Upload logo", removeLogo: "Remove logo",
+    logoHint: "PNG with a transparent background works best. Shown in the sidebar, login page, receipt header and as a receipt watermark.",
+    title: "School details and receiving accounts", nameMy: "School name (Myanmar)", nameEn: "School name (English)",
     addressMy: "Address (Myanmar)", addressEn: "Address (English)", phone: "Phone", email: "Email", saved: "Saved.",
     accounts: "Receiving accounts", addAccount: "Add account", accountName: "Account name", accountMethod: "Money arrives by",
     last4: "Last 4 digits", active: "In use", inactive: "Closed", deactivate: "Close", activate: "Re-open",

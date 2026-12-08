@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { logoUrl } from "@/components/school-logo";
 import { requireActor } from "@/modules/auth/session";
 import { can } from "@/modules/auth/permissions";
 import { getDict } from "@/i18n/server";
@@ -24,7 +25,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 flex-col bg-brand text-brand-fg md:flex print:hidden">
-        <div className="px-4 py-4 text-sm font-semibold">{(lang === "en" ? school?.nameEn : school?.nameMy) ?? t.appName}</div>
+        <div className="flex items-center gap-2 px-4 py-4 text-sm font-semibold">
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+          {logoUrl(school) && <img src={logoUrl(school)!} alt="" className="h-10 w-10 shrink-0 rounded bg-white object-contain p-0.5" data-testid="sidebar-logo" />}
+          <span>{(lang === "en" ? school?.nameEn : school?.nameMy) ?? t.appName}</span>
+        </div>
         <nav className="flex-1 space-y-1 px-2">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className="block rounded px-3 py-2 text-sm hover:bg-white/10">

@@ -6,6 +6,7 @@ import { getDict } from "@/i18n/server";
 import { formatKyat } from "@/lib/money";
 import { yangonDateString } from "@/lib/dates";
 import { PrintButton } from "./print-button";
+import { logoUrl } from "@/components/school-logo";
 
 type Line = {
   studentNo: string; studentName: string; studentNameEn?: string | null; grade?: string; academicYear?: string; studentType?: "DAY" | "BOARDING";
@@ -29,6 +30,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const people = new Map((await db.user.findMany({ where: { id: { in: [s.receivedBy, s.confirmedBy] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const methods = new Map((await db.paymentMethod.findMany()).map((m) => [m.code, lang === "en" ? m.nameEn : m.nameMy]));
   const compact = size === "compact";
+  const logo = logoUrl(school);
   const studentId = r.payment.allocations[0]?.studentId;
   const K = (v?: string) => (v === undefined ? "—" : `${formatKyat(BigInt(v))} ${t.common.kyat}`);
   const row = (label: string, value: React.ReactNode, strong = false) => (
@@ -50,9 +52,17 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
 
       <article
         data-testid="receipt"
-        className={`mx-auto bg-white text-slate-900 ${compact ? "w-[80mm] p-3 text-[12px]" : "w-full max-w-[190mm] rounded-lg border border-slate-200 p-8 text-sm print:border-0"}`}
+        className={`relative isolate mx-auto overflow-hidden bg-white text-slate-900 ${compact ? "w-[80mm] p-3 text-[12px]" : "w-full max-w-[190mm] rounded-lg border border-slate-200 p-8 text-sm print:border-0"}`}
       >
-        <header className="border-b border-slate-300 pb-3 text-center">
+        {logo && (
+          // Watermark: faint logo behind the receipt text (prints too; images are not "backgrounds").
+          // eslint-disable-next-line @next/next/no-img-element -- served by our own route
+          <img src={logo} alt="" aria-hidden data-testid="receipt-watermark"
+            className={`pointer-events-none absolute -z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.08] ${compact ? "w-[60mm]" : "w-[120mm]"}`} />
+        )}
+        <header className="relative border-b border-slate-300 pb-3 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+          {logo && <img src={logo} alt="" className={`mx-auto mb-1 object-contain ${compact ? "h-10" : "h-16"}`} data-testid="receipt-logo" />}
           <div className={`${compact ? "text-sm" : "text-xl"} font-bold`}>{lang === "en" ? school?.nameEn : school?.nameMy}</div>
           {(school?.addressMy || school?.addressEn) && <div>{lang === "en" ? school?.addressEn ?? school?.addressMy : school?.addressMy ?? school?.addressEn}</div>}
           {school?.phone && <div className="num">☎ {school.phone}</div>}

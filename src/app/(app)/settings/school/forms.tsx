@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { Button, Card, Field, inputCls } from "@/components/ui";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { saveSchoolAction, addAccountAction, toggleAccountAction, type SettingsState } from "./actions";
+import { saveSchoolAction, addAccountAction, toggleAccountAction, uploadLogoAction, removeLogoAction, type SettingsState } from "./actions";
 
 type School = { nameMy: string; nameEn: string; addressMy: string | null; addressEn: string | null; phone: string | null; email: string | null };
 
@@ -59,5 +59,35 @@ export function ToggleAccount({ t, id, active }: { t: Dictionary; id: string; ac
       <input type="hidden" name="active" value={String(!active)} />
       <button disabled={pending} className="text-xs text-brand underline">{active ? t.school.deactivate : t.school.activate}</button>
     </form>
+  );
+}
+
+export function LogoForm({ t, logoUrl }: { t: Dictionary; logoUrl: string | null }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(uploadLogoAction, {});
+  const [, remove, removing] = useActionState<SettingsState, FormData>(removeLogoAction, {});
+  const s = t.school;
+  return (
+    <Card title={s.logo}>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex h-28 w-28 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50">
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+          {logoUrl ? <img src={logoUrl} alt="logo" className="max-h-24 max-w-24 object-contain" data-testid="logo-preview" /> : <span className="text-xs text-slate-400">{s.noLogo}</span>}
+        </div>
+        <div className="flex-1 space-y-2">
+          <form action={action} className="flex flex-wrap items-center gap-2">
+            <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required className="text-sm" data-testid="logo-file" />
+            <Button type="submit" disabled={pending}>{s.uploadLogo}</Button>
+          </form>
+          <p className="text-xs text-slate-500">{s.logoHint}</p>
+          {state.error && <p className="text-sm text-red-700">{state.error}</p>}
+          {state.ok && <p className="text-sm text-green-700">{s.saved}</p>}
+          {logoUrl && (
+            <form action={remove}>
+              <button disabled={removing} className="text-xs text-red-700 underline">{s.removeLogo}</button>
+            </form>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }

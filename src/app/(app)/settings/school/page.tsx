@@ -5,7 +5,8 @@ import { can } from "@/modules/auth/permissions";
 import { getDict } from "@/i18n/server";
 import { getSetting } from "@/modules/setup/settings";
 import { Badge, Card, Table } from "@/components/ui";
-import { SchoolForm, AddAccountForm, ToggleAccount } from "./forms";
+import { SchoolForm, AddAccountForm, ToggleAccount, LogoForm } from "./forms";
+import { logoUrl } from "@/components/school-logo";
 
 export default async function SchoolSettingsPage() {
   const actor = await requireActor();
@@ -19,6 +20,7 @@ export default async function SchoolSettingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold">{t.school.title}</h1>
+      {can(actor, "settings.manage") && <LogoForm t={t} logoUrl={logoUrl(school)} />}
       {can(actor, "settings.manage") && <SchoolForm t={t} school={school} selfConfirm={selfConfirm} />}
       <Card title={t.school.accounts}>
         <Table head={[t.school.accountName, t.school.accountMethod, t.school.last4, "GL", t.finance.statusLabel, ""]}>
