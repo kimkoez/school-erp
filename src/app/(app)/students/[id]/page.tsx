@@ -55,6 +55,8 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
         <h1 className="text-lg font-semibold">{s.nameMy}</h1>
         <span className="text-slate-500">{s.nameEn}</span>
         <span className="font-mono text-sm">{s.studentNo}</span>
+        {s.admissionNo && <span className="text-sm text-slate-600">{t.roster.admissionNo} <b className="num">{s.admissionNo}</b></span>}
+        {s.gender && <span className="text-sm text-slate-600">{s.gender === "MALE" ? t.roster.male : t.roster.female}</span>}
         <Badge tone={s.status === "ACTIVE" ? "green" : "amber"}>{t.student[s.status]}</Badge>
         {can(actor, "payment.create") && (
           <LinkButton href={`/students/${s.id}/pay`} className="ml-auto" data-testid="pay-button">💵 {t.pay.button}</LinkButton>

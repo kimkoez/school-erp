@@ -199,6 +199,15 @@ export const my = {
     HIGH: "အရေးကြီး", NORMAL: "ပုံမှန်", LOW: "အလျင်မလို", TODO: "မစရသေး", IN_PROGRESS: "လုပ်နေဆဲ", DONE: "ပြီးပြီ", CANCELLED: "ပယ်ဖျက်",
     overdue: "ရက်ကျော်", start: "စလုပ်မည်", done: "ပြီးပြီ", doneNote: "မှတ်ချက် (ရှိလျှင်)", cancel: "ပယ်ဖျက်",
   },
+  roster: {
+    nav: "ကျောင်းသားစာရင်း သွင်းရန်", title: "ကျောင်းသားစာရင်း သွင်းခြင်း (Excel)",
+    intro: "ကျောင်း၏ Excel စာရင်း (အတန်းတစ်ခု sheet တစ်ခု၊ ကျောင်းဝင်အမှတ်၊ အမည်၊ အဘအမည်၊ အတန်း၊ ကျား/မ) ကို တိုက်ရိုက် တင်နိုင်ပါသည်။ ငွေစာရင်း မပါပါ — ကျောင်းလခနှင့် ပေးပြီးငွေကို နောက်မှ \"ယခင်ငွေစာရင်း သွင်းရန်\" ဖြင့် ထည့်ပါမည်။ စနစ်ထဲ ရှိပြီးသား ကျောင်းသားကို ထပ်မထည့်ပါ။",
+    reading: "ဖတ်နေသည်…", saving: "သွင်းနေသည် (မိနစ်အနည်းငယ်)…", commit: "ကျောင်းသားများ သွင်းမည်", rows: "ကျောင်းသား", newStudents: "အသစ်", created: "သွင်းပြီး",
+    existing: "စနစ်ထဲ ရှိပြီးသား", errors: "အမှား", byGrade: "အတန်းအလိုက်", problem: "ပြဿနာ", admissionNo: "ကျောင်းဝင်အမှတ်",
+    check: "စစ်ဆေးရန်", checkNote: "ကျောင်းဝင်အမှတ် မပါသူများကိုလည်း သွင်းပါမည် (စနစ် ID ပေးမည်)။ အမှတ်ထပ်နေသူများကို စာရင်းဖြင့် တိုက်စစ်ပါ။",
+    typeNote: "ဤဖိုင်တွင် နေ့/အဆောင် မပါ၍ ယာယီ \"နေ့ကျောင်းသား\" အဖြစ် သွင်းပါမည်။ ကျောင်းလခ စာရင်းသွင်းချိန်တွင် အဆောင်ကျောင်းသားများကို ပြင်ပါမည်။",
+    male: "ကျား", female: "မ", previewed: "စစ်ဆေးပြီး (မသွင်းရသေး)", committed: "သွင်းပြီး", cancelled: "ပယ်ဖျက်",
+  },
   report: {
     nav: "လစဉ်ငွေဝင်စာရင်း", title: "လစဉ် ငွေဝင်စာရင်း",
     note: "ငွေအမှန်တကယ် ဝင်သည့်ရက် (မြန်မာစံတော်ချိန်) အလိုက် တွက်ထားပါသည်။ ယခင်ပေးပြီးငွေ (Opening balance) နှင့် ပယ်ဖျက်/ပြန်ပြင်ထားသော ငွေများ မပါပါ။",
@@ -345,6 +354,15 @@ export const en: Dictionary = {
     assign: "Assign", assigned: "Task assigned.", none: "No tasks.", HIGH: "High", NORMAL: "Normal", LOW: "Low",
     TODO: "To do", IN_PROGRESS: "In progress", DONE: "Done", CANCELLED: "Cancelled", overdue: "Overdue", start: "Start",
     done: "Done", doneNote: "Note (optional)", cancel: "Cancel",
+  },
+  roster: {
+    nav: "Import student list", title: "Import student list (Excel)",
+    intro: "Upload the school's own Excel list (one sheet per grade: admission no., name, father's name, grade, gender). No money: fees and amounts paid come later via the opening-balance import. Students already in the system are not added twice.",
+    reading: "Reading…", saving: "Importing (a few minutes)…", commit: "Import students", rows: "Students", newStudents: "New", created: "Imported",
+    existing: "Already in system", errors: "Errors", byGrade: "By grade", problem: "Problem", admissionNo: "Admission no.",
+    check: "To check", checkNote: "Students without an admission no. are imported too (system ID). Check duplicated admission numbers against the register.",
+    typeNote: "The file has no day/boarding column, so everyone starts as a day student. Boarders are corrected when the fee data is imported.",
+    male: "Male", female: "Female", previewed: "Checked (not imported)", committed: "Imported", cancelled: "Cancelled",
   },
   report: {
     nav: "Monthly income", title: "Monthly collections",

@@ -57,7 +57,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: SP 
         )}
         {res.rows.map((r) => (
           <tr key={r.id} className="hover:bg-slate-50">
-            <td className="px-3 py-2 font-mono text-xs"><Link className="text-brand underline" href={`/students/${r.id}`}>{r.studentNo}</Link></td>
+            <td className="px-3 py-2 font-mono text-xs"><Link className="text-brand underline" href={`/students/${r.id}`}>{r.studentNo}</Link>{r.admissionNo && <div className="text-slate-500">{t.roster.admissionNo} {r.admissionNo}</div>}</td>
             <td className="px-3 py-2">
               {r.nameMy}
               {r.status !== "ACTIVE" && <> <Badge tone="amber">{t.student[r.status]}</Badge></>}

@@ -292,9 +292,17 @@ model ClassSection {
 }
 
 /// Permanent master record. studentNo never changes across years.
+enum Gender {
+  MALE
+  FEMALE
+}
+
 model Student {
   id            String              @id @default(cuid())
   studentNo     String              @unique
+  /// the school's own register number (ကျောင်းဝင်အမှတ်); not unique — the school's registers overlap
+  admissionNo   String?
+  gender        Gender?
   nameMy        String
   nameEn        String?
   status        StudentStatus       @default(ACTIVE)
@@ -311,6 +319,7 @@ model Student {
   updatedAt     DateTime            @updatedAt
 
   @@index([status])
+  @@index([admissionNo])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_search_trgm")
   @@map("students")
 }

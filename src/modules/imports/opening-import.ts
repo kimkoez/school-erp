@@ -125,7 +125,7 @@ export async function buildOpeningTemplate(): Promise<Buffer> {
 
 // ─── parsing ──────────────────────────────────────────────────────────────
 
-function cellText(v: ExcelJS.CellValue): string {
+export function cellText(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return "";
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "object") {
@@ -218,7 +218,7 @@ function parseDate(v: string | undefined): string | null | "bad" {
 }
 
 const GRADE_ALIASES: Record<string, string> = { kg: "KG", "သူငယ်တန်း": "KG", kindergarten: "KG" };
-function parseGrade(v: string | undefined): string | null {
+export function parseGrade(v: string | undefined): string | null {
   if (!v) return null;
   const s = normalizeDigits(v).trim().toLowerCase().replace(/\s+/g, "");
   if (GRADE_ALIASES[s]) return GRADE_ALIASES[s];
@@ -323,8 +323,11 @@ export async function validateOpeningRows(
     const ex = studentNo ? existing.get(studentNo) : undefined;
     const enr = ex?.enrollments[0];
     if (enr) {
-      if (gradeCode && enr.gradeId !== grades.get(gradeCode)) err("grade", "စနစ်ထဲတွင် အတန်း မတူပါ");
-      if (type && enr.studentType !== type) err("type", "စနစ်ထဲတွင် အမျိုးအစား မတူပါ");
+      // Before any fee is assessed (e.g. after a student-list import) grade/type may still be corrected here.
+      if (enr.assessment && gradeCode && enr.gradeId !== grades.get(gradeCode)) err("grade", "စနစ်ထဲတွင် အတန်း မတူပါ");
+      if (enr.assessment && type && enr.studentType !== type) err("type", "စနစ်ထဲတွင် အမျိုးအစား မတူပါ");
+      if (!enr.assessment && ((gradeCode && enr.gradeId !== grades.get(gradeCode)) || (type && enr.studentType !== type)))
+        warnings.push("စနစ်ထဲရှိ အတန်း/အမျိုးအစားကို ဤဖိုင်အတိုင်း ပြင်ပါမည်");
       if (enr.assessment?.openingBalance) err("paid_so_far", "Opening balance ထည့်ပြီးသားပါ (ထပ်ထည့်လျှင် နှစ်ခါတွက်မိမည်)");
       if (enr.assessment && enr.assessment.allocations.length)
         warnings.push("ဤကျောင်းသားအတွက် စနစ်ထဲတွင် ငွေပေးချေမှု ရှိပြီးသား — paid_so_far တွင် ထိုငွေ မပါကြောင်း သေချာပါစေ");
@@ -509,11 +512,14 @@ export async function commitOpeningImport(db: Db, actor: Actor, batchId: string)
         }
         await refreshSearchText(tx, student.id);
         // 3. enrollment + 4. assessment (posted on the first day of the academic year)
-        const enrollment =
+        let enrollment =
           (await tx.enrollment.findUnique({ where: { studentId_academicYearId: { studentId: student.id, academicYearId: year.id } } })) ??
           (await tx.enrollment.create({
             data: { studentId: student.id, academicYearId: year.id, gradeId: grades.get(r.gradeCode)!, studentType: r.studentType, startDate: year.startDate },
           }));
+        const assessedAlready = await tx.studentFeeAssessment.findUnique({ where: { enrollmentId: enrollment.id }, select: { id: true } });
+        if (!assessedAlready && (enrollment.studentType !== r.studentType || enrollment.gradeId !== grades.get(r.gradeCode)))
+          enrollment = await tx.enrollment.update({ where: { id: enrollment.id }, data: { studentType: r.studentType, gradeId: grades.get(r.gradeCode)! } });
         const assessment =
           (await tx.studentFeeAssessment.findUnique({ where: { enrollmentId: enrollment.id } })) ??
           (await assessEnrollment(tx, checker, enrollment.id, { postingDate: year.startDate }));

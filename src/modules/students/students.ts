@@ -28,6 +28,7 @@ export async function refreshSearchText(tx: Tx, studentId: string) {
   const s = await tx.student.findUniqueOrThrow({ where: { id: studentId }, include: { guardians: { include: { guardian: true } } } });
   const text = buildSearchText([
     s.studentNo,
+    s.admissionNo,
     s.nameMy,
     s.nameEn,
     normalizePhone(s.phone),
@@ -41,6 +42,8 @@ const optionalText = z.string().trim().max(200).optional().transform((v) => (v ?
 
 export const NewStudentInput = z.object({
   studentNo: optionalText,
+  admissionNo: optionalText,
+  gender: z.enum(["MALE", "FEMALE"]).optional(),
   nameMy: z.string().trim().min(1).max(200),
   nameEn: optionalText,
   admissionDate: z.coerce.date().optional(),
@@ -78,6 +81,8 @@ export async function createStudent(tx: Tx, actor: Actor, raw: NewStudentInput) 
   const student = await tx.student.create({
     data: {
       studentNo,
+      admissionNo: input.admissionNo,
+      gender: input.gender,
       nameMy: input.nameMy.normalize("NFC"),
       nameEn: input.nameEn,
       admissionDate: input.admissionDate,
@@ -127,6 +132,7 @@ export async function searchStudents(db: Db, actor: Actor, f: StudentSearch) {
     const phone = normalizePhone(q);
     where.OR = [
       { studentNo: { equals: q, mode: "insensitive" } },
+      { admissionNo: normalizeDigits(q) },
       { searchText: { contains: text } },
       ...(phone && phone.length >= 4 ? [{ searchText: { contains: phone } }] : []),
     ];
@@ -169,6 +175,7 @@ export async function searchStudents(db: Db, actor: Actor, f: StudentSearch) {
       return {
         id: r.id,
         studentNo: r.studentNo,
+        admissionNo: r.admissionNo,
         nameMy: r.nameMy,
         nameEn: r.nameEn,
         status: r.status,

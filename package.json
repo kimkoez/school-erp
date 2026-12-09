@@ -19,6 +19,7 @@
     "year:setup": "tsx --tsconfig tsconfig.json scripts/setup-year.ts",
     "admin:add-role": "tsx --tsconfig tsconfig.json scripts/add-role.ts",
     "admin:reset-password": "tsx --tsconfig tsconfig.json scripts/reset-password.ts",
+    "admin:reset-test-data": "tsx --tsconfig tsconfig.json scripts/reset-test-data.ts",
     "accounts:add": "tsx --tsconfig tsconfig.json scripts/setup-accounts.ts"
   },
   "dependencies": {
