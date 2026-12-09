@@ -6,6 +6,8 @@ import { audit } from "@/modules/audit/audit";
  * TEST SERVERS ONLY — wipe students and all money records made while testing, before real data goes in.
  *   pnpm admin:reset-test-data                       → dry run: prints what would be removed
  *   pnpm admin:reset-test-data --confirm --expect-students N
+ *   pnpm admin:reset-test-data --payments-only [--confirm]   → keep students/fees/opening balances; remove only
+ *     test payments, receipts, refunds, credit applications, slip images and their journals.
  * Keeps: users/roles, school details + logo, settings, academic/financial years, grades, fee schedules,
  * payment methods, receiving accounts, chart of accounts, staff tasks, audit log.
  * Removes: students, guardians, enrollments, fee assessments/adjustments, payments, receipts, refunds,
@@ -41,6 +43,34 @@ async function main() {
     console.log("Students now:", students.map((s) => `${s.studentNo} ${s.nameMy}`).join(", ") || "(none)");
     const blocked = BLOCKERS.filter((t) => counts[t] > 0);
     if (blocked.length) throw new Error(`Refused: ${blocked.join(", ")} has data.`);
+    if (process.argv.includes("--payments-only")) {
+      const pay = await db.payment.count();
+      const refunds = await db.refund.count();
+      const credits = await db.creditApplication.count();
+      console.log(`Payments-only mode: ${pay} payment(s), ${refunds} refund(s), ${credits} credit application(s) would be removed; students, fees and opening balances stay.`);
+      if (!process.argv.includes("--confirm")) return console.log("Dry run only. Re-run with --payments-only --confirm.");
+      await db.$transaction(async (tx) => {
+        const ids = [
+          ...(await tx.payment.findMany({ select: { journalEntryId: true, reversalJournalId: true } })).flatMap((p) => [p.journalEntryId, p.reversalJournalId]),
+          ...(await tx.refund.findMany({ select: { journalEntryId: true } })).map((r) => r.journalEntryId),
+          ...(await tx.creditApplication.findMany({ select: { journalEntryId: true } })).map((c) => c.journalEntryId),
+        ].filter((x): x is string => !!x);
+        await tx.$executeRawUnsafe(`TRUNCATE "payment_evidence", "receipts", "refunds", "credit_applications", "payment_allocations", "payment_tenders", "payments", "ocr_extractions"`);
+        await tx.storedFile.deleteMany({ where: { purpose: "payment_evidence" } });
+        // journals are append-only by row triggers: switch them off for this transaction only (DDL is transactional in PostgreSQL)
+        await tx.$executeRawUnsafe(`ALTER TABLE journal_lines DISABLE TRIGGER USER`);
+        await tx.$executeRawUnsafe(`ALTER TABLE journal_entries DISABLE TRIGGER USER`);
+        if (ids.length) {
+          await tx.journalLine.deleteMany({ where: { entryId: { in: ids } } });
+          await tx.journalEntry.deleteMany({ where: { id: { in: ids } } });
+        }
+        await tx.$executeRawUnsafe(`ALTER TABLE journal_entries ENABLE TRIGGER USER`);
+        await tx.$executeRawUnsafe(`ALTER TABLE journal_lines ENABLE TRIGGER USER`);
+        await tx.$executeRawUnsafe(`DELETE FROM number_sequences WHERE key ~ '^(payment|receipt|refund):'`);
+        await audit(tx, { userId: "system:shell", permissions: new Set() }, "test_data.reset_payments", "System", "test-data", { before: { payments: pay, refunds, credits, journals: ids.length } });
+      });
+      return console.log(`Done. Removed ${pay} payment(s) and their journals. Receipt/payment numbers restart at 1.`);
+    }
     if (!process.argv.includes("--confirm")) {
       console.log("Dry run only. Re-run with --confirm --expect-students <number of students shown above>.");
       return;
