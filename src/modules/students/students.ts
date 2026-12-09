@@ -76,7 +76,9 @@ export type NewStudentInput = z.input<typeof NewStudentInput>;
 export async function createStudent(tx: Tx, actor: Actor, raw: NewStudentInput) {
   requirePermission(actor, "student.write");
   const input = NewStudentInput.parse(raw);
-  const studentNo = input.studentNo ?? (await nextNumber(tx, "student", "S", 5));
+  let studentNo = input.studentNo ?? (await nextNumber(tx, "student", "S", 5));
+  // An imported file may already have used the next auto IDs: skip forward past them.
+  if (!input.studentNo) while (await tx.student.findUnique({ where: { studentNo }, select: { id: true } })) studentNo = await nextNumber(tx, "student", "S", 5);
   if (await tx.student.findUnique({ where: { studentNo } })) throw new DomainError("DUPLICATE_STUDENT_ID", `Student ID ${studentNo} already exists`);
   const student = await tx.student.create({
     data: {
