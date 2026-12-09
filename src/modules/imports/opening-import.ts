@@ -322,6 +322,9 @@ export async function validateOpeningRows(
     const warnings: string[] = [];
     const ex = studentNo ? existing.get(studentNo) : undefined;
     const enr = ex?.enrollments[0];
+    // Guard against a shifted ID column: an existing ID must carry the same name (spaces/zero-width ignored).
+    const nameKey = (v: string) => v.replace(/[\s\u200B-\u200D\uFEFF]/g, "").normalize("NFC");
+    if (ex && nameMy && nameKey(ex.nameMy) !== nameKey(nameMy)) err("name_my", `ID ${studentNo} သည် စနစ်ထဲတွင် "${ex.nameMy}" ဖြစ်သည် — ID နှင့် အမည် မကိုက်ပါ`);
     if (enr) {
       // Before any fee is assessed (e.g. after a student-list import) grade/type may still be corrected here.
       if (enr.assessment && gradeCode && enr.gradeId !== grades.get(gradeCode)) err("grade", "စနစ်ထဲတွင် အတန်း မတူပါ");
